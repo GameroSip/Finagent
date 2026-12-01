@@ -249,8 +249,12 @@ export const googleAvailable = (): boolean => !!googleProvider && serverGoogle;
 export class GoogleError extends Error { constructor(public code: 'unavailable' | 'cancelled' | 'token' | 'rate' | 'network' | 'provider' | 'other', public detail = '') { super(code); this.name = 'GoogleError'; } }
 /** Traduce el error técnico del plugin de Google a una causa que se pueda entender y arreglar. */
 export function googleCause(msg: string): string {
+  const hint = msg.match(/ ‹web [^›]*›/)?.[0] ?? '';
+  return googleCauseBase(msg.replace(/ ‹web [^›]*›/, '')) + hint;
+}
+function googleCauseBase(msg: string): string {
   const m = msg.slice(0, 300);
-  if (/\[16\]|reauth/i.test(m)) return 'cuenta no autorizada: revisá que tu correo esté en "Usuarios de prueba" de Google o que la app esté en producción';
+  if (/\[16\]|reauth/i.test(m)) return 'Google rechazó la credencial: revisá el ID web de la compilación y el paquete/SHA-1 del cliente Android';
   if (/28444|developer console|not set up correctly/i.test(m)) return 'credencial Android: revisá el paquete com.finagent.app y el SHA-1 en Google Cloud';
   if (/no credentials|NoCredential/i.test(m)) return 'no hay una cuenta de Google en el teléfono';
   if (/client id is not set/i.test(m)) return 'falta el ID de cliente web en esta versión de la app';

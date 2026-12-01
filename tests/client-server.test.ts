@@ -247,7 +247,9 @@ describe('inicio de sesión con Google desde la app', () => {
     expect((await signInWithGoogle().catch((e) => e)).code).toBe('cancelled');
     registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [16] Account reauth failed.'); });   // antes se mostraba como "cancelaste"
     const real = await signInWithGoogle().catch((e) => e);
-    expect(real.code).toBe('provider'); expect(googleMessage(real)).toContain('Usuarios de prueba'); expect(googleMessage(real)).not.toContain('Cancelaste');
+    expect(real.code).toBe('provider'); expect(googleMessage(real)).toContain('ID web'); expect(googleMessage(real)).not.toContain('Cancelaste');
+    registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [16] Account reauth failed. ‹web 674444229037-tk1…hie.apps.googleusercontent.com›'); });   // el ID con el que se compiló viaja en el mensaje
+    expect(googleMessage(await signInWithGoogle().catch((e) => e))).toContain('‹web 674444229037-tk1');
     registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [28444] Developer console is not set up correctly'); });
     expect(googleMessage(await signInWithGoogle().catch((e) => e))).toContain('SHA-1');
     registerGoogleProvider(async () => k.token('otra-app'));

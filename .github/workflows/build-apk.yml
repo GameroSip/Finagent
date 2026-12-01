@@ -148,6 +148,14 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
+      # Muestra con qué certificado quedó firmado el APK (tiene que ser el SHA-1 cargado en el cliente Android de Google Cloud).
+      - name: Firma del APK (SHA-1 para Google)
+        run: |
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AS" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA-1|SHA-256" | head -3
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "^package:" | cut -d' ' -f1-3
+
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:

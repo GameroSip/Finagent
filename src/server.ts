@@ -110,6 +110,13 @@ export function normalizeCode(raw: string): string {
   const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return c.startsWith('FA') && c.length === 10 ? `FA-${c.slice(2, 6)}-${c.slice(6)}` : raw.trim().toUpperCase();
 }
+/** Mientras se escribe: mayúsculas, solo letras y números, y los guiones se ponen solos (FA-XXXX-XXXX). Si falta el "FA" del principio, se agrega. */
+export function formatCode(raw: string): string {
+  let c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c && !c.startsWith('FA')) c = 'F'.startsWith(c) ? c : 'FA' + c;
+  c = c.slice(0, 10);
+  return c.length <= 2 ? c : c.length <= 6 ? `${c.slice(0, 2)}-${c.slice(2)}` : `${c.slice(0, 2)}-${c.slice(2, 6)}-${c.slice(6)}`;
+}
 export const isCodeShape = (s: string): boolean => /^FA-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(s);
 
 // ------------------------------------------------------------------ llamadas

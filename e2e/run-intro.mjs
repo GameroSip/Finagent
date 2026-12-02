@@ -4,6 +4,7 @@
 import sharp from 'sharp';
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, shot, server, sleep, tab } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 M.resetApi();
 const text = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
@@ -87,15 +88,15 @@ await p.waitForSelector('.tabbar', { timeout: 20000 }); await sleep(600);
 check('al volver a abrir NO repite la introducción y conserva el idioma', !(await has(p, '.intro')) && (await p.evaluate(() => document.documentElement.lang)) === 'pt' && M.apiState.deviceAuths === 1, String(M.apiState.deviceAuths));
 
 // ---- 6) cambiar de idioma desde Ajustes y "Acerca de"
-await tab(p, 'settings'); await sleep(900);
+await tab(p, 'settings'); await sleep(900); await secGo(p, 'look');
 check('en Ajustes está el selector de idioma con el actual', /Idioma/.test(await text(p, '#s-lang')) && /Português/.test(await text(p, '#s-lang')), await text(p, '#s-lang'));
-await click(p, '#s-about'); await p.waitForSelector('.about-sheet .flow', { timeout: 4000 }); await sleep(1400);
+await secGo(p, 'help'); await click(p, '#s-about'); await p.waitForSelector('.about-sheet .flow', { timeout: 4000 }); await sleep(1400);
 const ab = await text(p, '.about-sheet');
 check('"Acerca de" muestra cómo funciona (5 pasos), qué hay detrás, la comparación con una IA sin herramientas, cobertura, privacidad y límites', (await p.$$('.flow-node')).length === 5 && /como funciona/i.test(ab) && /o que há por trás/i.test(ab) && /ia sem ferramentas/i.test(ab) && /cobertura/i.test(ab) && /sua privacidade/i.test(ab) && /limites e aviso legal/i.test(ab), ab.slice(0, 160));
 check('"Acerca de" no promete licencias, respaldo de Google ni tiempo real', !/licen[çc]|respaldad|avalizad|tempo real|todos os mercados/i.test(ab) && /independente do Google/.test(ab));
 await shot(p, 'T6-acerca-de');
 await p.evaluate(() => document.querySelector('.sheet-back').click()); await sleep(450);
-await click(p, '#s-lang'); await sleep(500);
+await secGo(p, 'look'); await click(p, '#s-lang'); await sleep(500);
 await p.evaluate(() => [...document.querySelectorAll('.sheet .act-row')].find((b) => /English/.test(b.textContent))?.click());
 await p.waitForFunction(() => document.querySelector('.tabbar') && document.documentElement.lang === 'en', { timeout: 60000 });   // sobrevive al reinicio de la página
 check('cambiar el idioma desde Ajustes reinicia la app en el idioma elegido (inglés)', (await p.evaluate(() => document.documentElement.lang)) === 'en' && /Markets/.test(await text(p, '.tabbar')) && /Settings/.test(await text(p, '.tabbar')), await text(p, '.tabbar'));

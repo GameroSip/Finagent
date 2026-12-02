@@ -4,6 +4,7 @@
 //   cd e2e && node run-beta.mjs ../dist-server ../e2e-shots
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, say, server, shot, sleep, tab, waitAnswer } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 const text = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
 const click = (p, sel) => p.evaluate((s) => document.querySelector(s).click(), sel);
@@ -57,9 +58,10 @@ check('NI LO QUE SE LE ESCRIBIÓ AL ASISTENTE NI EL PLAN viajaron al servidor en
 check('en la pantalla de aprendizaje: no se pidió nada fuera de la lista (cada evento viene con "n" de la lista conocida)', M.apiState.events.every((e) => /^[a-z_]+$/.test(e.n) && typeof e.t === 'number' && e.p && typeof e.p === 'object'));
 
 // ---- Ajustes: la persona ve y controla todo
-await tab(p, 'settings'); await sleep(700);
+await tab(p, 'settings'); await sleep(700); await secGo(p, 'privacy');
 await p.evaluate(() => document.querySelector('#s-analytics')?.scrollIntoView({ block: 'center' })); await sleep(400); await shot(p, 'B3-ajustes-beta');
-check('Ajustes tiene el grupo "Beta" con el interruptor de estadísticas encendido, y las dos entradas para opinar', /Ayudar a mejorar la beta/.test(await text(p, '#s-analytics')) && await p.$eval('#s-analytics-t', (e) => e.checked) && (await has(p, '#s-feedback')) && (await has(p, '#s-wishes')));
+const anOn = /Ayudar a mejorar la beta/.test(await text(p, '#s-analytics')) && await p.$eval('#s-analytics-t', (e) => e.checked); await secGo(p, 'beta');
+check('Ajustes tiene el interruptor de estadísticas encendido (Privacidad) y las dos entradas para opinar (Beta)', anOn && (await has(p, '#s-feedback')) && (await has(p, '#s-wishes')));
 await click(p, '#s-feedback'); await p.waitForSelector('#fb-text', { timeout: 4000 }); await sleep(300); await shot(p, 'B4-contanos');
 check('"Contanos" aclara que lo que se escribe ahí SÍ llega (a diferencia de las estadísticas)', /sí nos llega/.test(await text(p, '.plan-sheet')));
 await click(p, '#fb-send'); await sleep(300);
@@ -76,6 +78,7 @@ await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector(
 
 // ---- apagar: se corta todo de inmediato
 const before = M.apiState.events.length;
+await secGo(p, 'privacy');
 await p.evaluate(() => { const i = document.querySelector('#s-analytics-t'); i.checked = false; i.dispatchEvent(new Event('change')); }); await until(() => M.apiState.consent === false);
 check('apagar las estadísticas se le avisa al servidor', M.apiState.consent === false);
 await tab(p, 'market'); await sleep(400); await tab(p, 'watch'); await sleep(400); await tab(p, 'settings'); await flushNow(p); await sleep(1500);
@@ -107,14 +110,14 @@ check('el reporte llega al servidor como "reporte", con el motivo y el texto de 
 await sleep(500);
 check('después de reportar, el botón se reemplaza por "Reportada" (no se puede reportar dos veces)', /Reportada/.test(await text(p, '.m-ai .rep-done')) && !(await has(p, '.m-ai [data-act="report"]')));
 check('reportar no mandó ningún evento de uso (la persona rechazó las estadísticas)', M.apiState.events.length === 0 && M.apiState.eventBatches === 0);
-await tab(p, 'settings'); await sleep(500);
-check('en Ajustes el interruptor queda apagado, y puede opinar igual (comentarios y votos no dependen de las estadísticas)', !(await p.$eval('#s-analytics-t', (e) => e.checked)) && (await has(p, '#s-feedback')) && (await has(p, '#s-wishes')));
+await tab(p, 'settings'); await sleep(500); await secGo(p, 'privacy'); const anOff = !(await p.$eval('#s-analytics-t', (e) => e.checked)); await secGo(p, 'beta');
+check('en Ajustes el interruptor queda apagado, y puede opinar igual (comentarios y votos no dependen de las estadísticas)', anOff && (await has(p, '#s-feedback')) && (await has(p, '#s-wishes')));
 await p.close();
 
 // ================================================================ 2b) eliminar la cuenta y los datos (lo exige Google Play)
 M.resetApi();
 p = await newPage({ key: '', intro: false, analytics: '0', lang: 'es', clean: true });
-await p.waitForSelector('.tabbar', { timeout: 20000 }); await sleep(900); await tab(p, 'settings'); await sleep(700);
+await p.waitForSelector('.tabbar', { timeout: 20000 }); await sleep(900); await tab(p, 'settings'); await sleep(700); await secGo(p, 'privacy');
 await p.evaluate(() => document.querySelector('#s-delete')?.scrollIntoView({ block: 'center' })); await sleep(300);
 check('con servidor, Ajustes ofrece "Eliminar mi cuenta y mis datos"', (await has(p, '#s-delete')) && /Eliminar mi cuenta y mis datos/.test(await text(p, '#s-delete')));
 M.apiState.failDelete = true;
@@ -165,7 +168,8 @@ M.resetApi();
 for (const [lang, want, wishText] of [['en', [/Help improve the beta/, /Tell us what is missing or what failed/, /What would you like us to add/], /They do not exist yet/], ['pt', [/Ajudar a melhorar o beta/, /Conte o que falta ou o que falhou/, /O que você gostaria que adicionássemos/], /Ainda não existem/]]) {
   p = await newPage({ key: '', intro: false, analytics: '1', lang, clean: true });
   await p.waitForSelector('.tabbar', { timeout: 20000 }); await sleep(600); await tab(p, 'settings'); await sleep(600);
-  const st = await text(p, '#s-analytics') + await text(p, '#s-feedback') + await text(p, '#s-wishes');
+  await secGo(p, 'privacy'); const an = await text(p, '#s-analytics'); await secGo(p, 'beta');
+  const st = an + await text(p, '#s-feedback') + await text(p, '#s-wishes');
   check(`en ${lang} el grupo "Beta" de Ajustes está traducido`, want.every((r) => r.test(st)) && !/[¿¡ñ]|\b(Ayudar|Contanos|Votá|Qué)\b/.test(st), st.slice(0, 80));
   await click(p, '#s-wishes'); await p.waitForSelector('.wish', { timeout: 4000 }); await sleep(300);
   const w = await text(p, '.plan-sheet');

@@ -3,6 +3,7 @@
 //   cd e2e && node run-i18n.mjs ../dist-server ../e2e-shots
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, say, server, sleep, tab, waitAnswer } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 const SEED = { 'finagent.watchlist.v1': JSON.stringify(['AAPL', 'BTC-USD', '^GSPC']) };
 // Señales de español que NO existen en inglés ni en portugués (el portugués comparte "para", "que", "por", "mais", los acentos…).
@@ -30,8 +31,8 @@ async function scan(lang) {
   await say(p, 'Dame el análisis técnico de AAPL'); await waitAnswer(p); await sleep(900); await grab(p, 'Asistente (respuesta)');
   await p.evaluate(() => document.querySelector('.trace summary')?.click()); await sleep(300); await grab(p, 'Asistente (fuentes)');
   await tab(p, 'settings'); await sleep(1100); await grab(p, 'Ajustes');
-  await p.evaluate(() => document.querySelector('#s-about').click()); await p.waitForSelector('.about-sheet', { timeout: 4000 }); await sleep(1200); await grab(p, 'Acerca de'); await closeSheet(p);
-  await p.evaluate(() => document.querySelector('#s-plans-open').click()); await p.waitForSelector('.plans-sheet .plan-card', { timeout: 5000 }); await sleep(600); await grab(p, 'Planes'); await closeSheet(p);
+  await secGo(p, 'help'); await p.evaluate(() => document.querySelector('#s-about').click()); await p.waitForSelector('.about-sheet', { timeout: 4000 }); await sleep(1200); await grab(p, 'Acerca de'); await closeSheet(p);
+  await secGo(p, 'account'); await p.evaluate(() => document.querySelector('#s-plans-open').click()); await p.waitForSelector('.plans-sheet .plan-card', { timeout: 5000 }); await sleep(600); await grab(p, 'Planes'); await closeSheet(p);
   await tab(p, 'market'); await sleep(600);
   await p.evaluate(() => document.querySelector('.idx').click()); await p.waitForSelector('.asset-ov canvas', { timeout: 8000 }); await sleep(2200); await grab(p, 'Activo');
   await p.evaluate(() => document.querySelector('#a-tools').click()); await p.waitForSelector('.tools-sheet', { timeout: 4000 }); await sleep(500); await grab(p, 'Herramientas del gráfico'); await closeSheet(p);

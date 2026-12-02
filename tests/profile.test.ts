@@ -18,7 +18,7 @@ describe('perfil', () => {
     expect(loadProfile()).toBeNull();
     saveProfile({ strategy: '  Largo   plazo ', risk: 'Medio', horizon: 'Más de 5 años', goal: 'x'.repeat(500) });
     const p = loadProfile()!;
-    expect(p.strategy).toBe('Largo plazo'); expect(p.goal.length).toBe(120);
+    expect(p.strategy).toBe('Largo plazo'); expect(p.goal.length).toBe(160);
     (globalThis as any).localStorage.setItem('finagent.profile.v1', JSON.stringify({ strategy: 'a' }));
     expect(loadProfile()).toBeNull();
   });

@@ -3,6 +3,7 @@
 //   cd e2e && node run-server.mjs ../dist-server ../e2e-shots
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, say, server, shot, sleep, tab, waitAnswer } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 M.resetApi();
 const text = (p, sel) => p.$eval(sel, (e) => e.textContent).catch(() => '');
@@ -84,7 +85,7 @@ await p.click('.err-bubble [data-go="market"]'); await sleep(500);
 check('"Ver mercados" lleva a Mercados', (await activeTab(p)) === 'market', String(await activeTab(p)));
 
 // 6) Ajustes: plan, modelo fijo y planes de pago con "Avisame"
-await tab(p, 'settings'); await sleep(1200);
+await tab(p, 'settings'); await sleep(1200); await secGo(p, 'account'); await sleep(600);
 let st = await p.evaluate(() => document.body.innerText);
 check('Ajustes muestra el plan y las conversaciones, sin niveles ni nombres de modelo', /Plan Gratis/.test(st) && /0 de 3 conversaciones hoy/.test(st) && !/Nivel de IA|FinAgent AI (Rápido|Avanzado)|Gemini 3/.test((st.match(/Tu plan[^]{0,260}/) ?? [''])[0]), st.match(/Tu plan[^]{0,200}/)?.[0]);
 check('muestra el aviso del nivel gratuito de Gemini', /Por ahora FinAgent usa el nivel gratuito de Gemini/.test(st));
@@ -96,7 +97,7 @@ check('desde Ajustes también se abre la pantalla de planes, y recuerda que ya t
 await p.evaluate(() => document.querySelector('.sheet-back').click()); await sleep(450);
 
 // 7) un código de plan (para testers) desbloquea un plan más potente
-await p.type('#s-code', 'fatest2222'); await p.click('#s-redeem'); await sleep(1500);
+await p.type('#s-code', 'fatest2222'); await p.click('#s-redeem'); await p.waitForSelector('.celebrate.on', { timeout: 6000 }); await sleep(600); await p.click('.cel-ok'); await sleep(1200);
 st = await p.evaluate(() => document.body.innerText);
 check('el código desbloquea el plan Plus (10 conversaciones por día)', /Plan Plus/.test(st) && /de 10 conversaciones hoy/.test(st), st.match(/Tu plan[^]{0,160}/)?.[0]);
 await tab(p, 'chat'); await sleep(500);

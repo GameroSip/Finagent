@@ -83,6 +83,7 @@ export function mountApp(root: HTMLElement, models: ModelManager): void {
       if (closeTour() || closeTopSheet()) return;
       const top = topOverlay();
       if (top) top.close();
+      else if (views[tab]?.back?.()) return;
       else if (tab !== 'market') setTab('market');
       else void CapApp.minimizeApp();
     });

@@ -1,13 +1,14 @@
 // Notificaciones: panel de Ajustes (interruptores, horario de silencio, probar), alertas de precio desde un activo (crear, validar,
 // listar, borrar) y que nada se salga de la pantalla en un teléfono chico.   cd e2e && node run-notify.mjs ../dist ../e2e-shots
 import { browser, check, checks, log, newPage, shot, server, sleep, tab } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 for (const [w, hh, theme] of [[412, 915, 'dark'], [320, 568, 'light']]) {
   const tag = `${w}x${hh}-${theme}`;
   const p = await newPage({ theme, height: hh, clean: true });
   await p.setViewport({ width: w, height: hh, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await sleep(2400);
-  await tab(p, 'settings'); await sleep(600);
+  await tab(p, 'settings'); await sleep(600); await secGo(p, 'notify');
   const s = await p.evaluate(() => {
     const g = document.querySelector('#s-notify');
     g?.scrollIntoView();
@@ -49,7 +50,7 @@ for (const [w, hh, theme] of [[412, 915, 'dark'], [320, 568, 'light']]) {
   const rules = await p.evaluate(() => JSON.parse(localStorage.getItem('finagent.alerts.v1') ?? '[]'));
   check(`${tag}: se crea la alerta "se mueve 3,5 %" (en el teléfono)`, rules.length === 1 && rules[0].kind === 'move' && rules[0].value === 3.5, JSON.stringify(rules));
   await p.evaluate(() => document.querySelector('#a-back').click()); await sleep(600);
-  await tab(p, 'settings'); await sleep(500);
+  await tab(p, 'settings'); await sleep(500); await secGo(p, 'notify');
   check(`${tag}: Ajustes cuenta 1 alerta`, (await p.$eval('#s-n-rules .val', (e) => e.textContent)) === '1');
   await p.evaluate(() => document.querySelector('#s-n-rules').click()); await p.waitForSelector('.na-rule', { timeout: 3000 }).catch(() => {});
   await shot(p, `N3-lista-${tag}`);

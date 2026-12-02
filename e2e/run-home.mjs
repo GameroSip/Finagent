@@ -2,6 +2,7 @@
 // navegación con botones, teclado y gesto, que se guarde que ya se vio y que se pueda repetir desde Ajustes.
 //   node run-home.mjs ../dist ../e2e-shots
 import { newPage, shot, tab, sleep, browser, log, server, check, checks } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 for (const [w, hh, theme, motion] of [[412, 915, 'dark', true], [360, 740, 'light', false], [320, 568, 'dark', false]]) {
   const tag = `${w}x${hh}-${theme}`;
@@ -17,7 +18,7 @@ for (const [w, hh, theme, motion] of [[412, 915, 'dark', true], [360, 740, 'ligh
   await shot(p, `H1-inicio-${tag}`);
   check(`${tag}: el recorrido NO se lanza solo en pruebas automatizadas`, !(await p.$('.tour')));
 
-  await tab(p, 'settings'); await sleep(500);
+  await tab(p, 'settings'); await sleep(500); await secGo(p, 'help');
   await p.evaluate(() => document.querySelector('#s-tour').click());
   await p.waitForSelector('.tour.tour-in', { timeout: 4000 }).catch(() => {});
   check(`${tag}: "Repetir recorrido" vuelve al inicio y abre el recorrido`, await p.evaluate(() => !!document.querySelector('.tour') && !document.querySelector('#view-market').classList.contains('hide')));
@@ -55,7 +56,7 @@ for (const [w, hh, theme, motion] of [[412, 915, 'dark', true], [360, 740, 'ligh
   const end = await p.evaluate(() => ({ gone: !document.querySelector('.tour'), saved: localStorage.getItem('finagent_home_tour_v1'), active: document.querySelectorAll('.tour-active-target').length }));
   check(`${tag}: "Empezar" cierra el recorrido, limpia el resaltado y guarda que ya se vio`, end.gone && !!end.saved && end.active === 0, JSON.stringify(end));
   // Escape también cierra
-  await p.evaluate(() => document.querySelector('.tab[data-tab="settings"]').click()); await sleep(300);
+  await p.evaluate(() => document.querySelector('.tab[data-tab="settings"]').click()); await sleep(300); await secGo(p, 'help');
   await p.evaluate(() => document.querySelector('#s-tour').click()); await sleep(900);
   await p.keyboard.press('Escape'); await sleep(600);
   check(`${tag}: Escape cierra el recorrido`, !(await p.$('.tour')));

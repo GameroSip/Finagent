@@ -1,4 +1,15 @@
 // Iconos Lucide (licencia ISC), importados como texto y empaquetados solo los usados.
+import circleUser from 'lucide-static/icons/circle-user-round.svg?raw';
+import palette from 'lucide-static/icons/palette.svg?raw';
+import flask from 'lucide-static/icons/flask-conical.svg?raw';
+import lifeBuoy from 'lucide-static/icons/life-buoy.svg?raw';
+import gift from 'lucide-static/icons/gift.svg?raw';
+import partyPopper from 'lucide-static/icons/party-popper.svg?raw';
+import ticket from 'lucide-static/icons/ticket.svg?raw';
+import brain from 'lucide-static/icons/brain.svg?raw';
+import serverCog from 'lucide-static/icons/server-cog.svg?raw';
+import logOut from 'lucide-static/icons/log-out.svg?raw';
+import listChecks from 'lucide-static/icons/list-checks.svg?raw';
 import activity from 'lucide-static/icons/activity.svg?raw';
 import arrowDown from 'lucide-static/icons/arrow-down.svg?raw';
 import arrowUp from 'lucide-static/icons/arrow-up.svg?raw';
@@ -67,7 +78,7 @@ import bell from 'lucide-static/icons/bell.svg?raw';
 import bellRing from 'lucide-static/icons/bell-ring.svg?raw';
 import moonStar from 'lucide-static/icons/moon-star.svg?raw';
 
-const ICONS = { bell, bellRing, moonStar, activity, arrowDown, arrowUp, arrowUpRight, bitcoin, candles, lineChart, check, checkCircle, chevronLeft, clock, dollar,
+const ICONS = { circleUser, palette, flask, lifeBuoy, gift, partyPopper, ticket, brain, serverCog, logOut, listChecks, bell, bellRing, moonStar, activity, arrowDown, arrowUp, arrowUpRight, bitcoin, candles, lineChart, check, checkCircle, chevronLeft, clock, dollar,
   externalLink, flame, gauge, globe, house, info, keyRound, landmark, layers, lock, monitor, moon, newspaper, plus, refresh, scale,
   search, send, settings, shield, sparkles, star, sun, trash, trendDown, trendUp, warn, x, zap,
   copy, ellipsis, menu, messageSquare, pencil, rotateCcw, square, squarePen, sliders, crown, gem, badgeCheck, volume2, paperclip, mic, thumbsUp, thumbsDown, flag, calculator, radar, fileText, camera, chevronRight } as const;

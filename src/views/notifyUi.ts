@@ -31,11 +31,17 @@ export function ruleLabel(r: AlertRule): string {
 const hourOpts = (sel: number) => Array.from({ length: 24 }, (_, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${String(i).padStart(2, '0')}:00</option>`).join('');
 
 // ---------------------------------------------------------------- Ajustes
+/** Resumen de una línea para la lista de Ajustes ("3 avisos activos · 2 alertas de precio"). */
+export function notifyPrefsSummary(): string {
+  const p = getPrefs(), on = (['ai', 'radar', 'assets', 'digests'] as const).filter((k) => p[k]).length, n = loadRules().length;
+  const a = on === 0 ? t('Apagadas') : t(on === 1 ? '1 aviso activo' : '{n} avisos activos', { n: on });
+  return n ? `${a} · ${t(n === 1 ? '1 alerta de precio' : '{n} alertas de precio', { n })}` : a;
+}
 export function notifySettingsHtml(): string {
   const p = getPrefs(), n = loadRules().length, push = pushAvailable();
   const row = (k: keyof NotifyPrefs, ic: Parameters<typeof icon>[0], main: string, sub: string, disabled = false) =>
     `<label class="set-row"><span class="set-ic">${icon(ic, 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t(main))}${disabled ? ` <span class="chip-soon">${esc(t('Próximamente'))}</span>` : ''}</div><div class="set-sub">${esc(t(sub))}</div></div><input type="checkbox" class="tgl" data-np="${k}" ${p[k] && !disabled ? 'checked' : ''} ${disabled ? 'disabled' : ''}></label>`;
-  return `<div class="set-group" id="s-notify"><div class="set-title">${esc(t('Notificaciones'))}</div><div class="card set-card">
+  return `<div class="set-group" id="s-notify"><div class="set-title">${esc(t('Qué te avisamos'))}</div><div class="card set-card">
       <div class="set-note" id="s-n-note" hidden></div>
       ${row('ai', 'sparkles', 'Estado del análisis', 'Te avisa cuando una respuesta está lista si saliste de la app')}
       ${row('radar', 'gauge', 'Termómetro de tensión', 'Cuando cambia el nivel de tensión del S&P 500')}

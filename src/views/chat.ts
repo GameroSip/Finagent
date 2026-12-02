@@ -13,6 +13,7 @@ import { chatExists, createChat, emptyData, getMeta, loadChat, newId, renameChat
 import type { Ctx, TabId, View } from '../ctx';
 import { mountParticles } from '../ui/particles';
 import { decorateFigures } from '../ui/figures';
+import { revealText } from '../ui/reveal';
 import { renderMarkdown } from '../markdown';
 import { modelLabel } from '../models';
 import { getSettings, subscribe } from '../store';
@@ -24,7 +25,7 @@ import { actionSheet, openSheet, promptSheet } from '../ui/sheet';
 import { mediaConsent } from './mediaConsent';
 import { renderRich, type Rich } from './cards';
 import { openHistory } from './history';
-import { profileCard } from './profileCard';
+import { profileDock } from './profileCard';
 import { isAdviceQuestion, loadProfile, profileLine, profileMessage, saveProfile } from '../profile';
 import { analyticsOn, track } from '../analytics';
 import { RATE_REASONS, REPORT_REASONS } from '../betaTexts';
@@ -105,6 +106,7 @@ export function createChatView(ctx: Ctx): ChatView {
   const titleBtn = $('#c-title', el), titleText = $('#c-title-t', el);
   const clip = $<HTMLButtonElement>('#c-clip', el), mic = $<HTMLButtonElement>('#c-mic', el), chip = $('#c-chip', el);
   let attach: Attachment | null = null;
+  let profileAsked = false, dock: HTMLElement | null = null;   // cuestionario de perfil (ver askProfile)
   let dict: Dictation | null = null, finishing = false, dictCancelled = false, dictTimer = 0;
   const dictEl = $('#c-dict', el);
   let draftAgent: FinancialAgent | null = null;       // agente de un chat que todavía no existe (para dictar antes de enviar la primera pregunta)
@@ -191,7 +193,7 @@ export function createChatView(ctx: Ctx): ChatView {
 
   const userEl = (m: StoredMsg) => h('div', { class: 'm-user', attrs: { 'data-mid': m.id } }, h('div', { class: 'bubble', text: m.text }));
 
-  function aiEl(m: StoredMsg): HTMLElement {
+  function aiEl(m: StoredMsg, fresh = false): HTMLElement {
     const box = h('div', { class: 'm-ai', attrs: { 'data-mid': m.id } });
     box.innerHTML = `${who()}<div class="ai-body"></div>`;
     const body = $('.ai-body', box);
@@ -215,6 +217,7 @@ export function createChatView(ctx: Ctx): ChatView {
         ${isServerMode() ? (m.reported ? `<span class="muted rep-done">${esc(t('Reportada'))}</span>` : `<button class="act-btn" data-act="report" aria-label="${esc(t('Reportar respuesta'))}">${icon('flag', 15)}<span>${esc(t('Reportar'))}</span></button>`) : ''}
         ${analyticsOn() ? `<span class="rate-box">${m.rated ? `<span class="muted">${esc(t('Gracias por avisar'))}</span>` : `<button class="act-btn" data-act="up" aria-label="${esc(t('Útil'))}">${icon('thumbsUp', 15)}</button><button class="act-btn" data-act="down" aria-label="${esc(t('No útil'))}">${icon('thumbsDown', 15)}</button>`}</span>` : ''}</div>
       ${traceHtml(m.trace ?? [])}<div class="disc">Contenido informativo. No es asesoramiento financiero.</div>` }));
+    if (fresh) revealText(md, [...body.querySelectorAll<HTMLElement>('.ai-foot')]);
     return box;
   }
 
@@ -228,10 +231,10 @@ export function createChatView(ctx: Ctx): ChatView {
     return box;
   }
 
-  function appendMsg(m: StoredMsg) {
+  function appendMsg(m: StoredMsg, fresh = false) {
     scroll.querySelector('.chat-empty')?.remove();
     const before = riches.length;
-    const node = m.role === 'user' ? userEl(m) : m.role === 'ai' ? aiEl(m) : errEl(m);
+    const node = m.role === 'user' ? userEl(m) : m.role === 'ai' ? aiEl(m, fresh) : errEl(m);
     scroll.append(node);
     // Solo se "montan" los gráficos de ESTE mensaje: antes cada mensaje volvía a montar los de todos los anteriores (gráficos duplicados al reabrir un chat largo)
     const mine = riches.slice(before);
@@ -258,11 +261,12 @@ export function createChatView(ctx: Ctx): ChatView {
   }
 
   function renderChat() {
+    closeDock();
     destroyRiches();
     scroll.innerHTML = '';
     if (!cur.data.messages.length && !running()) { showEmpty(); }
     else {
-      cur.data.messages.forEach(appendMsg);
+      cur.data.messages.forEach((m) => appendMsg(m));
       const run = cur.id ? runs.get(cur.id) : undefined;
       if (run) mountWorking(run);
     }
@@ -346,15 +350,23 @@ export function createChatView(ctx: Ctx): ChatView {
     }
   }
 
-  /** Debajo de la respuesta a una pregunta de decisión: cuestionario rápido de perfil (una vez por sesión; si ya hay perfil guardado no se pregunta). */
-  let profileAsked = false;
+  /** Tras responder una pregunta de decisión: cuestionario de perfil acoplado encima del cuadro de texto (una vez por sesión; si ya hay perfil, no se pregunta).
+   *  En el chat queda un botón para volver a abrirlo si se cerró. */
+  function closeDock() { const d = dock; dock = null; if (!d) return; d.classList.add('leaving'); setTimeout(() => d.remove(), 250); }
+  function openDock(chatId: string) {
+    if (dock || !isCurrent(chatId)) return;
+    dock = profileDock(
+      (p) => { saveProfile(p); closeDock(); scroll.querySelectorAll('.pq-reopen').forEach((x) => x.remove()); toast(t('Perfil guardado')); if (isCurrent(chatId)) void send_(profileMessage(p), undefined, { src: 'suggestion' }); },
+      () => closeDock(),
+    );
+    form.before(dock); toBottom();
+  }
   function askProfile(chatId: string) {
     profileAsked = true;
-    const card = profileCard(
-      (p) => { saveProfile(p); card.remove(); toast(t('Perfil guardado')); if (isCurrent(chatId)) void send_(profileMessage(p), undefined, { src: 'suggestion' }); },
-      () => card.remove(),
-    );
-    scroll.append(card); toBottom();
+    const re = h('button', { class: 'pq-reopen', attrs: { type: 'button' }, html: `${icon('listChecks', 16)}<span>${esc(t('Completar mi perfil'))}</span>` });
+    re.onclick = () => openDock(chatId);
+    scroll.append(re);
+    openDock(chatId);
   }
 
   function trackAiError(e: unknown) {
@@ -377,7 +389,7 @@ export function createChatView(ctx: Ctx): ChatView {
     data.history = run.agent.history; data.numbers = run.agent.priorNumbers;
     if (!saveChat(chatId, data)) toast('No hay espacio para guardar este chat');
     if (isServerMode()) noteAnswer();
-    if (isCurrent(chatId)) { run.el?.remove(); run.el = null; appendMsg(am); setModelChip(); toBottom(); if (isServerMode()) void showUpsell('low-quota'); }
+    if (isCurrent(chatId)) { run.el?.remove(); run.el = null; appendMsg(am, true); setModelChip(); toBottom(); if (isServerMode()) void showUpsell('low-quota'); }
     else { setUnread(chatId, true); toast(t('Respuesta lista: {t}', { t: getMeta(chatId)?.title ?? 'chat' })); }
     const meta = getMeta(chatId);
     if (meta?.titleAuto && data.history.length === 1) void autoTitle(chatId, prompt, res.answer);

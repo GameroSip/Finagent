@@ -1,0 +1,36 @@
+  ✔ sin desborde horizontal en U1-ajustes 
+  ✔ Ajustes es una lista corta de secciones (cuenta, notificaciones, apariencia, privacidad, beta, fuentes, ayuda) 
+  ✔ la portada ya no muestra botones sueltos (borrar, canjear, verificar) 
+  ✔ nada se sale de la pantalla en Ajustes 
+  ✔ la sección "notify" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-notify 
+  ✔ la sección "look" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-look 
+  ✔ la sección "privacy" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-privacy 
+  ✔ la sección "beta" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-beta 
+  ✔ la sección "diag" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-diag 
+  ✔ la sección "help" abre con título y botón para volver 
+  ✔ sin desborde horizontal en U2-sec-help 
+  ✔ volver deja la lista de secciones 
+  ✔ el código se acomoda solo con guiones mientras se escribe 
+  ✔ sin desborde horizontal en U3-codigo 
+  ✔ sin desborde horizontal en U4-celebracion 
+  ✔ al canjear aparece la celebración a pantalla completa con el plan 
+  ✔ la celebración ocupa toda la pantalla y tiene confeti 
+  ✔ se cierra con el botón 
+  ✔ la respuesta nueva aparece palabra por palabra con un fundido (no de golpe) 
+  ✔ sin desborde horizontal en U5-revelado 
+  ✔ el cuestionario aparece acoplado justo encima del cuadro de texto y a la vista 
+  ✔ sin desborde horizontal en U6-cuestionario 
+  ✔ la primera pregunta deja elegir varias opciones 
+  ✔ sin desborde horizontal en U7-varias 
+  ✔ el riesgo es de una sola opción y avanza solo 
+  ✔ al terminar se guarda el perfil con todas las respuestas (incluida la escrita) 
+  ✔ el cuestionario se cierra y se envía el perfil al chat 
+  ✔ sin desborde horizontal en U8-tras-perfil 
+
+RESULTADO (ajustes, código, chat): 33/33 verificaciones OK
+ERRORES DE PÁGINA: []

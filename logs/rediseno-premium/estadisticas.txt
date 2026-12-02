@@ -15,7 +15,7 @@
   ✔ NI LO QUE SE LE ESCRIBIÓ AL ASISTENTE NI EL PLAN viajaron al servidor en ningún envío de estadísticas 
   ✔ en la pantalla de aprendizaje: no se pidió nada fuera de la lista (cada evento viene con "n" de la lista conocida) 
   ✔ sin desborde horizontal en B3-ajustes-beta 
-  ✔ Ajustes tiene el grupo "Beta" con el interruptor de estadísticas encendido, y las dos entradas para opinar 
+  ✔ Ajustes tiene el interruptor de estadísticas encendido (Privacidad) y las dos entradas para opinar (Beta) 
   ✔ sin desborde horizontal en B4-contanos 
   ✔ "Contanos" aclara que lo que se escribe ahí SÍ llega (a diferencia de las estadísticas) 
   ✔ no deja enviar un comentario vacío 

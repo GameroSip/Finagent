@@ -21,7 +21,7 @@ M=android/app/src/main/AndroidManifest.xml
 [ -f "$M" ] || { echo "No existe $M: corré antes 'npx cap add android'"; exit 1; }
 
 # 1) Permisos. POST_NOTIFICATIONS: Android 13+ exige pedirlo (la app lo pide recién cuando la persona activa un aviso).
-for P in RECORD_AUDIO MODIFY_AUDIO_SETTINGS POST_NOTIFICATIONS; do
+for P in RECORD_AUDIO MODIFY_AUDIO_SETTINGS POST_NOTIFICATIONS FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC WAKE_LOCK; do
   grep -q "android.permission.$P\"" "$M" || sed -i "s#<uses-permission android:name=\"android.permission.INTERNET\" />#&\n    <uses-permission android:name=\"android.permission.$P\" />#" "$M"
 done
 # El plugin de notificaciones locales declara SCHEDULE_EXACT_ALARM; FinAgent no programa alarmas exactas y Google Play pide justificarlo: se quita.
@@ -29,6 +29,9 @@ grep -q 'xmlns:tools=' "$M" || sed -i 's#<manifest xmlns:android="http://schemas
 grep -q 'SCHEDULE_EXACT_ALARM" tools:node="remove"' "$M" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n</manifest>#' "$M"
 # Android 11+: sin esto la app no "ve" el servicio de reconocimiento de voz del teléfono y el dictado cae al respaldo
 grep -q "android.speech.RecognitionService" "$M" || sed -i 's#</manifest>#    <queries>\n        <intent>\n            <action android:name="android.speech.RecognitionService" />\n        </intent>\n    </queries>\n</manifest>#' "$M"
+
+# Servicio en primer plano (solo vive mientras el asistente responde; ver src/background.ts). Tipo dataSync: transferencia de datos de red.
+grep -q "AndroidForegroundService" "$M" || perl -0pi -e 's#(</application>)#    <service android:name="io.capawesome.capacitorjs.plugins.foregroundservice.AndroidForegroundService" android:foregroundServiceType="dataSync" android:exported="false" />\n    <receiver android:name="io.capawesome.capacitorjs.plugins.foregroundservice.NotificationActionBroadcastReceiver" android:exported="false" />\n    $1#s' "$M"
 
 # 2) Ícono chico de las notificaciones (Android lo pinta de un solo color: tiene que ser una silueta blanca, no el ícono a color).
 D=android/app/src/main/res/drawable
@@ -74,4 +77,5 @@ fi
 # 4) Controles
 grep -c 'android.permission.RECORD_AUDIO"' "$M" | grep -q 1 || { echo "Falta el permiso del micrófono en el manifiesto"; cat "$M"; exit 1; }
 grep -q 'android.permission.POST_NOTIFICATIONS"' "$M" || { echo "Falta el permiso de notificaciones en el manifiesto"; cat "$M"; exit 1; }
+grep -q 'foregroundServiceType="dataSync"' "$M" || { echo "Falta el servicio en primer plano en el manifiesto"; cat "$M"; exit 1; }
 echo "Proyecto Android preparado."

@@ -1,3 +1,4 @@
+import { installKeepAlive } from './background';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource/ibm-plex-sans/400.css';
@@ -65,7 +66,7 @@ function start() {
 // Con servidor (beta) la cuenta se crea sola o con Google; sin servidor (desarrollo) al final se pide la clave de Gemini.
 /** Estadísticas de la beta: una sesión por apertura; a quien ya usaba la app se le pregunta una sola vez; y la encuesta de recomendación cuando corresponde. */
 function afterEnter() {
-  installNotifications(); installNotifySoftAsk();   // canales y escuchas; el permiso se pide recién cuando la persona activa algo
+  installNotifications(); installKeepAlive(); installNotifySoftAsk();   // canales y escuchas; el permiso se pide recién cuando la persona activa algo
   installLifecycle(); noteOpenDay(); trackAppOpen();
   let crashes = 0;
   window.addEventListener('error', () => { if (crashes++ < 5) track('error', { kind: 'render' }); });

@@ -143,7 +143,15 @@ export class FinancialAgent {
   /** Modo servidor: una vuelta del modelo a través del servidor de FinAgent (que pone la clave, el prompt y elige el modelo). */
   private async generateViaTransport(withTools: boolean, task?: Task): Promise<any> {
     this.check();
-    const r = await this.o.transport!.generate({ contents: this.contents, withTools, turn: this.turn, ...(task ? { task } : {}) });
+    let r: Awaited<ReturnType<Transport['generate']>>;
+    for (let attempt = 0; ; attempt++) {
+      try { r = await this.o.transport!.generate({ contents: this.contents, withTools, turn: this.turn, ...(task ? { task } : {}) }); break; }
+      catch (e) {
+        // Cortes de red (típico al volver de otra app): se espera a que la app esté a la vista y se reintenta hasta 2 veces antes de mostrar el error.
+        if ((e as any)?.name !== 'ServerBusyError' || (e as any).kind !== 'network' || attempt >= 2) throw e;
+        await whenVisible(30_000); this.check(); await sleep(800 * (attempt + 1));
+      }
+    }
     this.turn = r.turn ?? this.turn;
     this.activeModel = r.model;
     this.o.models.active = r.model;
@@ -357,3 +365,14 @@ export class FinancialAgent {
 
 export { flattenContents, historyToContents } from './contents';
 export type { Turn } from './contents';
+
+/** Espera a que la app esté a la vista (o hasta `ms`), para no reintentar mientras Android la tiene congelada. */
+function whenVisible(ms: number): Promise<void> {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return Promise.resolve();
+  return new Promise((res) => {
+    const done = () => { clearTimeout(t); document.removeEventListener('visibilitychange', on); res(); };
+    const on = () => { if (document.visibilityState !== 'hidden') done(); };
+    const t = setTimeout(done, ms);
+    document.addEventListener('visibilitychange', on);
+  });
+}

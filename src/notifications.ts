@@ -5,6 +5,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { onAgentActivity } from './agentActivity';
+import { keepAliveActive } from './background';
 import { LocalEvaluator, loadRules, saveRules, evaluateRadar, type QuoteSource, type Quote, type RadarState } from './alerts';
 import { getLang, t } from './i18n';
 import { stressNow, STRESS_TEXTS, type StressLevel } from './stress';
@@ -102,7 +103,7 @@ export function setSoftAsk(fn: (question: string) => void): void { softAsk = fn;
 export const isForeground = () => foreground;
 
 async function onBackground() {
-  if (running && getPrefs().ai) await show(aiMessage(getLang(), 'progress'), IDS.ai, { ongoing: true });
+  if (running && getPrefs().ai && !keepAliveActive()) await show(aiMessage(getLang(), 'progress'), IDS.ai, { ongoing: true });
 }
 async function onForeground() {
   await cancel(IDS.ai);   // la persona volvió: el aviso del análisis ya no sirve

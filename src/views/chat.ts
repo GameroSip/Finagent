@@ -24,6 +24,8 @@ import { actionSheet, openSheet, promptSheet } from '../ui/sheet';
 import { mediaConsent } from './mediaConsent';
 import { renderRich, type Rich } from './cards';
 import { openHistory } from './history';
+import { profileCard } from './profileCard';
+import { isAdviceQuestion, loadProfile, profileLine, profileMessage, saveProfile } from '../profile';
 import { analyticsOn, track } from '../analytics';
 import { RATE_REASONS, REPORT_REASONS } from '../betaTexts';
 import { tierOf } from '../tiers';
@@ -320,7 +322,9 @@ export function createChatView(ctx: Ctx): ChatView {
     mountWorking(run); updateSend(); refreshActions(); toBottom();
 
     try {
-      const res = await agent.ask(prompt, {
+      const advice = opts.src !== 'regenerate' && !att && isAdviceQuestion(prompt);
+      const known = advice ? loadProfile() : null;
+      const res = await agent.ask(known ? `${prompt}\n\n(${profileLine(known)})` : prompt, {
         onToolStart: (n, a) => { run.steps.push({ key: n + JSON.stringify(a), label: labelFor(n, a), state: 'run' }); paintWorking(run); },
         onTool: (n, a, r) => { const s = run.steps.find((x) => x.key === n + JSON.stringify(a) && x.state === 'run'); if (s) s.state = r.ok ? 'ok' : 'bad'; paintWorking(run); },
         onStatus: (m) => { run.status = m; paintWorking(run); },
@@ -331,6 +335,7 @@ export function createChatView(ctx: Ctx): ChatView {
       }
       track('ai_done', { tools: [...new Set(res.toolCalls.map((c) => c.name))].filter((n) => (AI_TOOLS as readonly string[]).includes(n)).join(','), ms: Math.min(Date.now() - t0, 600000), steps: Math.min(res.toolCalls.length, 40), checked: Math.min(res.verification.checked, 99), unverified: Math.min(res.redacted ?? 0, 99), fixed: !!res.corrected, ...(tierOf(res.model) ? { tier: tierOf(res.model)! } : {}) });
       finishOk(run, prompt, res);
+      if (advice && !known && !profileAsked && isCurrent(chatId)) askProfile(chatId);
     } catch (e) {
       trackAiError(e);
       finishError(run, prompt, e);
@@ -339,6 +344,17 @@ export function createChatView(ctx: Ctx): ChatView {
       if (runs.get(chatId) === run) runs.delete(chatId);
       updateSend(); refreshActions();
     }
+  }
+
+  /** Debajo de la respuesta a una pregunta de decisión: cuestionario rápido de perfil (una vez por sesión; si ya hay perfil guardado no se pregunta). */
+  let profileAsked = false;
+  function askProfile(chatId: string) {
+    profileAsked = true;
+    const card = profileCard(
+      (p) => { saveProfile(p); card.remove(); toast(t('Perfil guardado')); if (isCurrent(chatId)) void send_(profileMessage(p), undefined, { src: 'suggestion' }); },
+      () => card.remove(),
+    );
+    scroll.append(card); toBottom();
   }
 
   function trackAiError(e: unknown) {

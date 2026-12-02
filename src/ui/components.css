@@ -220,3 +220,15 @@
 .rv-row input:not([type=checkbox]) { min-width: 0; width: 100%; padding: 8px 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2, var(--surface-3)); color: var(--text); font: inherit; font-size: 14px; }
 .rv-ck input { width: 18px; height: 18px; accent-color: var(--brand); }
 .rv-st { grid-column: 2 / -1; font-size: 11.5px; color: var(--muted); line-height: 1.35; } .rv-st.ok { color: var(--up, #2ea043); } .rv-st.warn { color: var(--down, #e5484d); }
+
+/* Cuestionario de perfil dentro del chat */
+.profile-card .pc-box { border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 16px; padding: 14px; background: var(--surface-2); }
+.profile-card .pc-h { font-weight: 700; font-size: 15px; }
+.profile-card .pc-s { font-size: 12.5px; margin: 4px 0 10px; }
+.profile-card .pq { margin-top: 10px; }
+.profile-card .pq-t { font-size: 13px; font-weight: 650; margin-bottom: 6px; }
+.profile-card .pq-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.profile-card .pq-chip { border: 1px solid var(--border, rgba(127,127,127,.3)); background: var(--surface, transparent); color: inherit; border-radius: 999px; padding: 7px 12px; font-size: 13px; }
+.profile-card .pq-chip.on { background: var(--accent, #3b82f6); border-color: transparent; color: #fff; }
+.profile-card .pq-in { width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border, rgba(127,127,127,.3)); background: var(--surface, transparent); color: inherit; font-size: 14px; }
+.profile-card .pc-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

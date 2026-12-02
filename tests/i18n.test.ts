@@ -1,3 +1,4 @@
+import { PROFILE_TEXTS } from '../src/profile';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -36,7 +37,7 @@ function tKeys(): Array<[string, string]> {
 function contentKeys(): string[] {
   const k: string[] = [...Object.values(ABOUT).flat(), ...stressTexts(), ...FREE_FOREVER, ...FLOW.flatMap((f) => [f.title, f.text]), ...VS.flat()];
   for (const s of TOUR) k.push(s.title, s.text, ...(s.bullets ?? []));
-  k.push(...homeTexts(), ...tourTexts(), ...notifyTexts(), ...NOTIFY_UI_TEXTS, ...Object.values(ALERT_ERRORS));
+  k.push(...homeTexts(), ...tourTexts(), ...notifyTexts(), ...NOTIFY_UI_TEXTS, ...PROFILE_TEXTS, ...Object.values(ALERT_ERRORS));
   const tools = readFileSync('src/views/chartTools.ts', 'utf8');
   for (const m of tools.matchAll(/(?:label|desc):\s*'((?:[^'\\]|\\.)*)'/g)) k.push(m[1].replace(/\\'/g, "'"));
   for (const m of tools.matchAll(/return '((?:[^'\\]|\\.)*)'/g)) k.push(m[1]);                       // motivos de "no disponible"

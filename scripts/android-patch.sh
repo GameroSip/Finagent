@@ -51,6 +51,26 @@ if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
   echo "Firebase configurado."
 fi
 
+# 3b) Firma: el APK de prueba se firma SIEMPRE con la clave fija del repositorio (ci/debug.keystore). Su SHA-1 es el que se carga en el
+#     cliente Android de Google Cloud; si Gradle usara otra clave, el inicio de sesión con Google fallaría con "[16] Account reauth failed".
+if [ -f ci/debug.keystore ] && ! grep -q "FinAgent: firma fija" android/app/build.gradle; then
+  cat >> android/app/build.gradle <<'GRADLE'
+
+// FinAgent: firma fija de prueba (mismo SHA-1 en cada compilación)
+android {
+    signingConfigs {
+        debug {
+            storeFile file("$rootDir/../ci/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+}
+GRADLE
+  echo "Firma fija configurada en android/app/build.gradle."
+fi
+
 # 4) Controles
 grep -c 'android.permission.RECORD_AUDIO"' "$M" | grep -q 1 || { echo "Falta el permiso del micrófono en el manifiesto"; cat "$M"; exit 1; }
 grep -q 'android.permission.POST_NOTIFICATIONS"' "$M" || { echo "Falta el permiso de notificaciones en el manifiesto"; cat "$M"; exit 1; }

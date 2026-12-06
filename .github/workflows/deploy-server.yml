@@ -37,7 +37,7 @@ jobs:
           if [ ${#JWT_SECRET} -lt 32 ] || [ ${#ADMIN_TOKEN} -lt 32 ]; then echo "::error::JWT_SECRET y ADMIN_TOKEN deben tener al menos 32 caracteres al azar."; exit 1; fi
 
       - name: Tests del servidor
-        run: npx vitest run tests/server.test.ts tests/client-server.test.ts tests/analytics-server.test.ts tests/notifications.test.ts
+        run: npx vitest run tests/server.test.ts tests/client-server.test.ts tests/analytics-server.test.ts tests/notifications.test.ts tests/accounts-server.test.ts tests/account-server.test.ts
 
       - name: Crear la base de datos (si no existe) y preparar la configuración
         run: |
@@ -70,7 +70,13 @@ jobs:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: |
+          # Cuentas con correo (opcional): pimienta de las contraseñas y Resend para mandar los códigos. Sin RESEND_API_KEY + MAIL_FROM no hay verificación ni recuperación.
+          if [ -n "$PASSWORD_PEPPER" ]; then printf '%s' "$PASSWORD_PEPPER" | npx wrangler@4 secret put PASSWORD_PEPPER; fi
+          if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then printf '%s' "$RESEND_API_KEY" | npx wrangler@4 secret put RESEND_API_KEY; printf '%s' "$MAIL_FROM" | npx wrangler@4 secret put MAIL_FROM; echo "Correo (Resend) habilitado."; else echo "::notice::Sin RESEND_API_KEY y MAIL_FROM: las cuentas funcionan, pero sin códigos por correo."; fi
           for v in GEMINI_API_KEY JWT_SECRET ADMIN_TOKEN; do
             printf '%s' "${!v}" | npx wrangler@4 secret put "$v"
           done

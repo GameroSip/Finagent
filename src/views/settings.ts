@@ -26,6 +26,7 @@ import { openFeedback, openWishlist } from './feedback';
 import { startHomeTour } from '../tour';
 import { bindNotifySettings, notifySettingsHtml, notifyPrefsSummary } from './notifyUi';
 import { clearProfile, loadProfile, profileSummary } from '../profile';
+import { clearMemory, loadMemory, memoryOn, setMemoryOn } from '../memory';
 
 
 
@@ -85,7 +86,7 @@ export function createSettingsView(ctx: Ctx): View {
   }
 
   function secHtml(x: Sec): string {
-    const s = getSettings(), id = ctx.models.active ?? ctx.models.pick(), nChats = listChats().length, prof = loadProfile();
+    const s = getSettings(), id = ctx.models.active ?? ctx.models.pick(), nChats = listChats().length, prof = loadProfile(), memCount = loadMemory().length;
     switch (x) {
       case 'account': return serverAccountHtml();
       case 'ai': return `<div class="set-group"><div class="card set-card">
@@ -102,6 +103,7 @@ export function createSettingsView(ctx: Ctx): View {
         <button class="set-row" id="s-lang"><span class="set-ic">${icon('globe', 18)}</span><div class="set-main" style="flex:1;text-align:left">Idioma</div><span class="val" data-notrans>${esc(LANGS.find((l) => l.id === getLang())!.native)}</span><span class="set-chev">${icon('chevronRight', 16)}</span></button>
         <label class="set-row" id="s-sound"><span class="set-ic">${icon('volume2', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Sonidos</div><div class="set-sub">Efecto de sonido al abrir la app</div></div><input type="checkbox" class="tgl" id="s-sound-t" ${soundOn() ? 'checked' : ''}></label>`)}`;
       case 'privacy': return `${isServerMode() ? group('Estadísticas', `<label class="set-row" id="s-analytics"><span class="set-ic">${icon('activity', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Ayudar a mejorar la beta'))}</div><div class="set-sub">${esc(t('Estadísticas de uso anónimas. Nunca incluyen lo que escribís ni tu plan.'))}</div></div><input type="checkbox" class="tgl" id="s-analytics-t" ${analyticsOn() ? 'checked' : ''}></label>`) : ''}
+        ${group('Memoria', `<label class="set-row" id="s-memory"><span class="set-ic">${icon('brain', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Recordar lo que ya me explicó'))}</div><div class="set-sub">${esc(t(memCount ? 'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats. Hoy recuerda {n}.' : 'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats.', { n: memCount }))}</div></div><input type="checkbox" class="tgl" id="s-memory-t" ${memoryOn() ? 'checked' : ''}></label>${memCount ? `<button class="set-row" id="s-memory-clear"><span class="set-ic">${icon('trash', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Borrar la memoria'))}</div></button>` : ''}`)}
         ${group('Perfil de inversión', `<div class="set-row"><span class="set-ic">${icon('listChecks', 18)}</span><div style="flex:1;text-align:left;min-width:0"><div class="set-main">${esc(t(prof ? 'Perfil guardado en este teléfono' : 'Sin perfil guardado'))}</div><div class="set-sub">${esc(prof ? profileSummary(prof) : t('Se completa cuando preguntás si te conviene algo'))}</div></div>${prof ? `<button class="btn btn-ghost btn-sm" id="s-profile-reset">${esc(t('Borrar'))}</button>` : ''}</div>`)}
         ${group('Datos en este teléfono', `
         <button class="set-row" id="s-clear-chats"><span class="set-ic">${icon('messageSquare', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Borrar historial de chats</div><div class="set-sub">${nChats ? `${nChats} ${nChats === 1 ? 'chat guardado' : 'chats guardados'} en este teléfono` : 'No hay chats guardados'}</div></div></button>
@@ -176,6 +178,8 @@ export function createSettingsView(ctx: Ctx): View {
     const on = (sel: string, fn: (e: Event) => void, ev = 'click') => el.querySelector<HTMLElement>(sel)?.addEventListener(ev, fn);
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach((b) => { b.onclick = () => open(b.dataset.sec as Sec); });
     on('#s-back', () => back());
+    on('#s-memory-t', (e) => { setMemoryOn((e.target as HTMLInputElement).checked); render(); }, 'change');
+    on('#s-memory-clear', async () => { if (await confirmSheet({ title: t('¿Borrar la memoria?'), text: t('FinAgent va a olvidar lo que ya te explicó de cada activo. Tus chats no se borran.'), confirm: t('Borrar'), danger: true })) { clearMemory(); toast(t('Memoria borrada')); render(); } });
     on('#s-profile-reset', async () => { if (await confirmSheet({ title: t('¿Borrar tu perfil de inversión?'), text: t('La próxima vez que preguntes si te conviene algo, FinAgent te va a volver a preguntar.'), confirm: t('Borrar'), danger: true })) { clearProfile(); toast(t('Perfil borrado')); render(); } });
     const refreshBtn = el.querySelector<HTMLElement>('#s-refresh');
     if (refreshBtn) refreshBtn.onclick = async () => {

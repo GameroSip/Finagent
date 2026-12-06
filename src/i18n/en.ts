@@ -1084,4 +1084,12 @@ export const EN: Record<string, string> = {
   '{n} avisos activos': '{n} alerts on',
   '1 alerta de precio': '1 price alert',
   '{n} alertas de precio': '{n} price alerts',
+  'Memoria': 'Memory',
+  'Recordar lo que ya me explicó': 'Remember what it already explained',
+  'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats. Hoy recuerda {n}.': 'Saves on this phone what FinAgent explained to you about each asset, so it does not repeat it in other chats. It remembers {n} today.',
+  'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats.': 'Saves on this phone what FinAgent explained to you about each asset, so it does not repeat it in other chats.',
+  'Borrar la memoria': 'Delete memory',
+  '¿Borrar la memoria?': 'Delete memory?',
+  'FinAgent va a olvidar lo que ya te explicó de cada activo. Tus chats no se borran.': 'FinAgent will forget what it already explained about each asset. Your chats are not deleted.',
+  'Memoria borrada': 'Memory deleted',
 };

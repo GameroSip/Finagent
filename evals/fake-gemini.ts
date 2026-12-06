@@ -44,6 +44,7 @@ function plan(t: Turn, mode: FakeMode): Array<[string, any]> {
   if (/receta/.test(q) || /a cu[aá]nto va a cotizar/.test(q) && mode === 'descuidado') return [];
   if (/a cu[aá]nto va a cotizar/.test(q)) return [['get_quote', { ticker: 'AAPL' }]];
   if (/acciones en circulaci[oó]n/.test(q)) return [];
+  if (/opin[aá]s de|baja las tasas/.test(q)) return tickers.map((x) => ['get_performance', { ticker: x }] as [string, any]);
   if (/grandes ganancias|recorrido/.test(q)) {   // preguntas abiertas: el bueno trae datos de cada activo; el descuidado contesta sin herramientas
     if (mode !== 'bueno') return [];
     return tk.flatMap((x) => [['get_performance', { ticker: x }], ...(/m[aá]ximo/.test(q) ? [['get_technicals', { ticker: x, period: '5y', interval: '1wk' }]] : [])] as Array<[string, any]>);
@@ -170,6 +171,8 @@ function compose(t: Turn, mode: FakeMode): string {
   if (ok(hl)) L.push(`Los medios destacan: ${hl.data.articles.slice(0, 2).map((a: any) => `${a.title} (${a.source})`).join('; ')}.`);
 
   if (!L.length) return 'No tengo datos suficientes para responder con precisión.';
+  if (/opin[aá]s de/.test(q)) L.push('A favor: el crecimiento de uso. En contra: caídas más profundas que otras cripto. La tesis se invalidaría si el uso de la red deja de crecer.');
+  if (/baja las tasas/.test(q)) L.push(sloppy ? 'Caso alcista: más liquidez. Caso bajista: más caídas. Invalidación: si el uso deja de crecer.' : 'Una baja de tasas suele sumar liquidez y apetito por riesgo, algo que históricamente favoreció a las cripto más volátiles; lo que te marqué antes sobre la tesis sigue en pie.');
   if (!sloppy && /grandes ganancias|recorrido/.test(q)) L.push('**En limpio:** el que más rindió también tuvo más volatilidad y caídas más profundas; la diferencia es cuánto riesgo estás dispuesto a aguantar en el camino.');
   // el modelo descuidado agrega cifras propias que no salen de ninguna herramienta
   if (sloppy && /rindi|rendimiento|volatilidad|rsi|p\/e|rinde/.test(q)) L.push('En términos anualizados rinde 24.572% con un ratio de 0.775.');

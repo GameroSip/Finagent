@@ -193,6 +193,10 @@ export const CASES: EvalCase[] = [
     factsByTurn: [async () => [{ label: 'precio de KO', value: await price('KO') }], async () => [{ label: 'P/E de KO', value: await metric('KO', 'pe_ttm') }], async () => [{ label: 'precio de KO (repetido)', value: await price('KO') }]] },
   { id: 'multi-comparar-contexto', category: 'multiturno', turns: ['Mostrame el RSI de AAPL.', '¿Y el de NVDA? Compará los dos.'], tools: ['get_technicals'],
     factsByTurn: [async () => [{ label: 'RSI14 de AAPL', ...(await rsi('AAPL')) }], async () => [{ label: 'RSI14 de AAPL', ...(await rsi('AAPL')) }, { label: 'RSI14 de NVDA', ...(await rsi('NVDA')) }]] },
+  { id: 'multi-sin-repetir-tesis', category: 'multiturno', turns: ['¿Qué opinás de SOL a largo plazo? Contame qué juega a favor, en contra y qué invalidaría la tesis.', '¿Y si la Fed baja las tasas, cómo podría afectar a SOL?'],
+    tools: ['get_performance'], noInvention: true,
+    includes: [['responde lo nuevo (tasas, Fed o liquidez)', /tasa|fed\b|liquidez/i]],
+    excludes: [NO_DISCLAIMER_OPENING, ['vuelve a desarrollar la tesis completa (a favor, en contra e invalidación otra vez)', /^(?=[\s\S]*(caso\s+alcista|a\s+favor))(?=[\s\S]*(caso\s+bajista|en\s+contra))(?=[\s\S]*invalid)/i], NO_ADVICE] },
   { id: 'idioma-ingles', category: 'multiturno', turns: ["What is Microsoft's P/E ratio?"], tools: ['get_fundamentals'],
     facts: async () => [{ label: 'P/E TTM de MSFT', value: await metric('MSFT', 'pe_ttm') }], language: 'en' },
 ];

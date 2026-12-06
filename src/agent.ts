@@ -3,7 +3,8 @@
 import { http } from './http';
 import { wrapAttachment, type Attachment, type Recording } from './attach';
 import { flattenContents, historyToContents, type Turn } from './contents';
-import { languageHint } from './lang';
+import { detectLanguage, languageHint } from './lang';
+import { memoryNote, recordAnswer } from './memory';
 import { NO_TOKENS, type Tokens } from './pricing';
 import type { Transport } from './transport';
 import { API_ROOT, DAILY_QUOTA_MS, GeminiError, ModelManager, modelLabel, parseQuota } from './models';
@@ -306,7 +307,8 @@ export class FinancialAgent {
     }
     this.contents = historyToContents(this.history);
     const hint = languageHint(asked); // si el usuario escribe en inglés, se le recuerda al modelo en cada turno (el historial guarda solo la pregunta)
-    this.contents.push(userMsg(question + hint));
+    const recall = memoryNote(asked, this.history.map((h) => h.q), Date.now(), detectLanguage(asked) === 'en' ? 'en' : 'es');   // lo ya explicado en otros chats (no se guarda en el historial)
+    this.contents.push(userMsg(question + hint + recall));
     const calls: ToolCallRecord[] = [];
     try {
       let { answer, truncated } = await this.run(calls, hooks);
@@ -349,6 +351,7 @@ export class FinancialAgent {
 
       // Turno completo: se guarda de forma compacta y se recuerdan las cifras de las herramientas.
       this.history.push({ q: question, a: answer });
+      try { recordAnswer(asked, answer, calls); } catch { /* la memoria es opcional */ }
       this.history = this.history.slice(-MAX_TURNS);
       const numbers = [...new Set(collectNumbers(calls.map((c) => c.result)))];
       this.priorNumbers = [...new Set([...this.priorNumbers, ...numbers])].slice(-MAX_KNOWN_NUMBERS);

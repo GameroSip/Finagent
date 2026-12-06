@@ -6,13 +6,13 @@ import { UNIVERSES } from '../src/universes';
 export const NOW = Date.UTC(2026, 9, 16, 20, 0, 0) / 1000; // 16-oct-2026 20:00 UTC
 
 const PRICE: Record<string, number> = {
-  AAPL: 343.46, NVDA: 187.69, MSFT: 512.3, KO: 71.4, PEP: 148.2, MELI: 2210.5, GGAL: 61.4, YPF: 38.9, 'BTC-USD': 104500,
+  AAPL: 343.46, NVDA: 187.69, MSFT: 512.3, KO: 71.4, PEP: 148.2, MELI: 2210.5, GGAL: 61.4, YPF: 38.9, 'BTC-USD': 104500, 'ETH-USD': 3870.4, 'SOL-USD': 171.35,
   'AAPL.BA': 20150, 'MSFT.BA': 29800, 'YPFD.BA': 52400, 'GGAL.BA': 6120,
   '^GSPC': 6890.2, '^IXIC': 23410.5, '^DJI': 46780.1, '^MERV': 2154300, '^VIX': 15.8, 'GC=F': 4120.3, 'CL=F': 61.2,
 };
 const NAME: Record<string, string> = {
   AAPL: 'Apple Inc.', NVDA: 'NVIDIA Corporation', MSFT: 'Microsoft Corporation', KO: 'The Coca-Cola Company', PEP: 'PepsiCo, Inc.',
-  MELI: 'MercadoLibre, Inc.', GGAL: 'Grupo Financiero Galicia S.A.', YPF: 'YPF Sociedad Anónima', 'BTC-USD': 'Bitcoin USD',
+  MELI: 'MercadoLibre, Inc.', GGAL: 'Grupo Financiero Galicia S.A.', YPF: 'YPF Sociedad Anónima', 'BTC-USD': 'Bitcoin USD', 'ETH-USD': 'Ethereum USD', 'SOL-USD': 'Solana USD',
   'AAPL.BA': 'Apple Inc. (CEDEAR)', 'MSFT.BA': 'Microsoft (CEDEAR)', 'YPFD.BA': 'YPF S.A. (BYMA)', '^GSPC': 'S&P 500', '^IXIC': 'NASDAQ Composite', '^MERV': 'S&P Merval',
 };
 /** P/E, dividendo (por acción), ROE, deuda/patrimonio (%) y objetivo de analistas: valores propios de este mercado de mentira. */
@@ -61,7 +61,7 @@ function chart(sym: string, range: string, interval: string) {
 
 function summary(sym: string) {
   const px = priceOf(sym);
-  if (sym === 'BTC-USD') return { quoteSummary: { error: null, result: [{ quoteType: { longName: 'Bitcoin USD', quoteType: 'CRYPTOCURRENCY' } }] } }; // las cripto no tienen fundamentales
+  if (sym.endsWith('-USD')) return { quoteSummary: { error: null, result: [{ quoteType: { longName: NAME[sym] ?? sym, quoteType: 'CRYPTOCURRENCY' } }] } }; // las cripto no tienen fundamentales
   const h = hash(sym);
   const f = FUND[sym.replace('.BA', '')] ?? { pe: 6 + (h % 30), fpe: 5 + (h % 25), div: px * ((h % 6) / 100), roe: (h % 35) / 100, de: 20 + (h % 200), target: px * 1.1 };
   const cedear = CEDEARS.has(sym), cur = currencyOf(sym), fin = cedear ? 'USD' : cur;
@@ -79,7 +79,7 @@ const statements = (types: string[], sym: string) => ({ timeseries: { result: ty
   return { meta: { symbol: [sym], type: [t] }, timestamp: [1], [t]: [0, 1, 2, 3].map((i) => ({ asOfDate: `${2025 - i}-06-30`, reportedValue: { raw: Math.round(base * (1 - i * 0.08)) } })) };
 }) } });
 
-const SEARCH_NAMES: Record<string, string> = { apple: 'AAPL', nvidia: 'NVDA', microsoft: 'MSFT', 'coca-cola': 'KO', coca: 'KO', pepsi: 'PEP', 'mercado libre': 'MELI', mercadolibre: 'MELI', galicia: 'GGAL', ypf: 'YPF', bitcoin: 'BTC-USD' };
+const SEARCH_NAMES: Record<string, string> = { apple: 'AAPL', nvidia: 'NVDA', microsoft: 'MSFT', 'coca-cola': 'KO', coca: 'KO', pepsi: 'PEP', 'mercado libre': 'MELI', mercadolibre: 'MELI', galicia: 'GGAL', ypf: 'YPF', bitcoin: 'BTC-USD', ethereum: 'ETH-USD', ether: 'ETH-USD', solana: 'SOL-USD' };
 function search(q: string) {
   const key = q.toLowerCase().trim();
   const hit = Object.entries(SEARCH_NAMES).find(([k]) => key.includes(k) || (key.length >= 4 && k.includes(key)));

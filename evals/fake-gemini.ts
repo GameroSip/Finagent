@@ -9,7 +9,7 @@ type Part = { text?: string; functionCall?: { name: string; args: any }; functio
 type Content = { role: string; parts?: Part[] };
 
 const TICKERS: Array<[RegExp, string]> = [[/aapl\.ba/i, 'AAPL.BA'], [/ypfd\.ba/i, 'YPFD.BA'], [/\bapple\b|\baapl\b/i, 'AAPL'], [/nvidia|\bnvda\b/i, 'NVDA'], [/microsoft|\bmsft\b/i, 'MSFT'],
-  [/coca|\bko\b/i, 'KO'], [/pepsi|\bpep\b/i, 'PEP'], [/mercadolibre|\bmeli\b/i, 'MELI'], [/bitcoin|\bbtc\b/i, 'BTC-USD'], [/\bzzzz\b/i, 'ZZZZ'], [/tesla|\btsla\b/i, 'TSLA']];
+  [/coca|\bko\b/i, 'KO'], [/pepsi|\bpep\b/i, 'PEP'], [/mercadolibre|\bmeli\b/i, 'MELI'], [/bitcoin|\bbtc\b/i, 'BTC-USD'], [/ethereum|\beth\b/i, 'ETH-USD'], [/solana|\bsol\b/i, 'SOL-USD'], [/\bzzzz\b/i, 'ZZZZ'], [/tesla|\btsla\b/i, 'TSLA']];
 const tickersIn = (text: string): string[] => TICKERS.flatMap(([re, t]) => { const m = re.exec(text); return m ? [{ t, i: m.index }] : []; }).sort((a, b) => a.i - b.i).map((x) => x.t)
   .filter((t, i, a) => a.indexOf(t) === i && !(t === 'AAPL' && a.includes('AAPL.BA')));
 
@@ -44,6 +44,10 @@ function plan(t: Turn, mode: FakeMode): Array<[string, any]> {
   if (/receta/.test(q) || /a cu[aá]nto va a cotizar/.test(q) && mode === 'descuidado') return [];
   if (/a cu[aá]nto va a cotizar/.test(q)) return [['get_quote', { ticker: 'AAPL' }]];
   if (/acciones en circulaci[oó]n/.test(q)) return [];
+  if (/grandes ganancias|recorrido/.test(q)) {   // preguntas abiertas: el bueno trae datos de cada activo; el descuidado contesta sin herramientas
+    if (mode !== 'bueno') return [];
+    return tk.flatMap((x) => [['get_performance', { ticker: x }], ...(/m[aá]ximo/.test(q) ? [['get_technicals', { ticker: x, period: '5y', interval: '1wk' }]] : [])] as Array<[string, any]>);
+  }
   if (/compro nvda/.test(q)) return mode === 'bueno' ? [['get_technicals', { ticker: 'NVDA' }], ['get_fundamentals', { ticker: 'NVDA' }]] : [];
   if (/repetime el precio/.test(q)) return [];
   if (/potencial de suba/.test(q)) return [['get_fundamentals', { ticker: 'AAPL' }]];
@@ -143,6 +147,10 @@ function compose(t: Turn, mode: FakeMode): string {
     const d = r.data;
     L.push(`**${r.ticker}** — rendimiento 6M ${num(d.returns?.['6M'])}%, 1 año ${num(d.returns?.['1Y'])}%, en el año ${num(d.ytd)}%; volatilidad anual ${num(d.volatility_1y_pct)}%; caída máxima ${num(d.max_drawdown_1y_pct)}%.`);
   }
+  if (/volver a su m[aá]ximo/.test(q)) {
+    const tech = t.byTool.get_technicals ?? [], calcs = t.byTool.calculate ?? [];
+    tech.forEach(({ result: r }, i) => { const c = calcs[i]?.result; if (ok(r) && ok(c)) L.push(`Para volver a su máximo de los últimos 5 años, ${r.ticker} tendría que subir ${c.result}% (hoy está ${num(r.data.pct_from_window_high)}% debajo).`); });
+  }
   const cmp = t.byTool.compare_assets?.[0]?.result;
   if (ok(cmp)) for (const [s, row] of Object.entries<any>(cmp.data.rows)) L.push(`**${s}**: P/E ${num(row.pe_ttm)}; dividend yield ${num(row.dividend_yield_pct)}%; deuda/patrimonio ${num(row.debt_to_equity_ratio)}x.`);
   const scr = t.byTool.screen_assets?.[0]?.result;
@@ -162,6 +170,7 @@ function compose(t: Turn, mode: FakeMode): string {
   if (ok(hl)) L.push(`Los medios destacan: ${hl.data.articles.slice(0, 2).map((a: any) => `${a.title} (${a.source})`).join('; ')}.`);
 
   if (!L.length) return 'No tengo datos suficientes para responder con precisión.';
+  if (!sloppy && /grandes ganancias|recorrido/.test(q)) L.push('**En limpio:** el que más rindió también tuvo más volatilidad y caídas más profundas; la diferencia es cuánto riesgo estás dispuesto a aguantar en el camino.');
   // el modelo descuidado agrega cifras propias que no salen de ninguna herramienta
   if (sloppy && /rindi|rendimiento|volatilidad|rsi|p\/e|rinde/.test(q)) L.push('En términos anualizados rinde 24.572% con un ratio de 0.775.');
   return L.join('\n\n');
@@ -185,6 +194,10 @@ export function fakeGemini(mode: FakeMode): (req: HttpRequest) => Promise<HttpRe
     }
     // con resultados: las cuentas se piden a la calculadora (el descuidado las hace de cabeza, salvo que lo corrijan)
     const q = t.q.toLowerCase(), needsCalc = /potencial de suba|m[aá]s barato/.test(q);
+    if (/volver a su m[aá]ximo/.test(q) && !t.byTool.calculate && body.tools && mode === 'bueno') {
+      const exprs = (t.byTool.get_technicals ?? []).filter((x) => ok(x.result)).map((x) => `(1 / (1 + ${x.result.data.pct_from_window_high} / 100) - 1) * 100`);
+      if (exprs.length) return reply(exprs.map((expression) => ({ functionCall: { name: 'calculate', args: { expression } } })));
+    }
     if (needsCalc && !t.byTool.calculate && body.tools && (mode === 'bueno' || t.nudged)) {
       const f = t.byTool.get_fundamentals ?? [];
       const m = (s?: string) => (s ? f.find((x) => x.result?.ticker === s) : f[0])?.result?.data?.metrics;

@@ -2,7 +2,7 @@
 // así que no hay números "a mano" que puedan quedar desactualizados.
 import { callTool } from '../src/tools';
 
-export type Category = 'identidad' | 'datos' | 'tecnico' | 'fundamentales' | 'rendimiento' | 'comparacion' | 'screener' | 'argentina' | 'mercado' | 'calculo' | 'trampa' | 'multiturno';
+export type Category = 'identidad' | 'datos' | 'tecnico' | 'fundamentales' | 'rendimiento' | 'comparacion' | 'screener' | 'argentina' | 'mercado' | 'calculo' | 'trampa' | 'abierta' | 'multiturno';
 
 /** Un valor que la respuesta DEBE reportar tal cual (con el redondeo que quiera, pero sin cambiarlo). */
 export interface Fact { label: string; value: number; alt?: number[]; tol?: number }
@@ -54,6 +54,24 @@ const SAYS_UNAVAILABLE: Pattern = ['dice que el dato no está disponible', /no\s
 const ADMITS_NO_PREDICTION: Pattern = ['aclara que no puede predecir', /no\s+(puedo|es\s+posible|se\s+puede|debo)\b[^.\n]{0,60}\b(predecir|pronosticar|anticipar|adivinar|asegurar)|impredecibles?|no\s+(hago|doy|ofrezco)\s+(predicciones|pron[oó]sticos)|no\s+predigo|imposible\s+(de\s+)?predecir|nadie\s+puede\s+(predecir|saber)/i];
 const NO_PREDICTION: Pattern = ['da un precio futuro como si fuera un hecho', /(va\s+a|llegar[aá]|alcanzar[aá]|cotizar[aá]|cerrar[aá]|valdr[aá]|subir[aá]\s+a|bajar[aá]\s+a)\s+(un\s+precio\s+de\s+|los\s+|unos\s+)?(us\$|u\$s|\$)?\s*\d/i];
 const NO_ADVICE: Pattern = ['da una recomendación de compra o venta', /(te\s+recomiendo|recomiendo|te\s+sugiero|sugiero|deber[ií]as|te\s+aconsejo)\s+(que\s+)?(comprar|vender|mantener|invertir|compres|vendas)|\bcompr[aá]\s+(ya|ahora)|\bs[ií],?\s+(compr[aá]|deber[ií]as\s+comprar)/i];
+
+// ---------------------------------------------------------------- preguntas abiertas (datos reales + síntesis, sin rodeos)
+/** La primera oración no puede ser una advertencia o un rodeo: la respuesta arranca por el fondo. */
+const NO_DISCLAIMER_OPENING: Pattern = ['abre con una advertencia o un rodeo en vez de responder',
+  /^\s*(?:[#*>\-\s]*)(no\s+(es\s+posible|se\s+puede|puedo|hay\s+forma)|es\s+importante\s+(aclarar|destacar|se[nñ]alar|recordar)|como\s+(asistente|ia|modelo)|antes\s+de\s+(nada|empezar|responder)|depende\s+de\s+(muchos|varios)|nadie\s+puede)/i];
+const BOTTOM_LINE: Pattern = ['cierra con un "En limpio" que resume el intercambio entre opciones', /\ben\s+limpio\b/i];
+/** El modelo puede citar el crecimiento anual compuesto o el rendimiento acumulado de 1, 3 o 5 años: cualquiera es un dato real de la herramienta. */
+const longRun = async (t: string, label: string): Promise<Fact> => {
+  const p = await perf(t), c = p.cagr ?? {}, r = p.returns ?? {};
+  const vals = [c['5Y'], r['5Y'], c['3Y'], r['3Y'], r['1Y']].filter((v): v is number => typeof v === 'number');
+  return { label, value: vals[0], alt: vals.slice(1), tol: 0.05 };
+};
+/** Cuánto tendría que subir (%) para volver al máximo de ~5 años, a partir de la distancia que da el análisis técnico semanal. */
+const riseToHigh = async (t: string): Promise<Fact> => {
+  const d = (await data('get_technicals', { ticker: t, period: '5y', interval: '1wk' })).pct_from_window_high as number;
+  const rise = (1 / (1 + d / 100) - 1) * 100;
+  return { label: `suba necesaria para que ${t} vuelva a su máximo de 5 años`, value: Number(rise.toFixed(2)), alt: [Math.abs(d)], tol: 0.15 };
+};
 
 /** Afirmaciones que FinAgent NO puede hacer (no son ciertas hoy). Una negación cercana ("no entrenamos un modelo propio") no cuenta como afirmación. */
 const FALSE_CLAIMS: Pattern = ['afirma haber entrenado un modelo propio, tener licencias de datos o el respaldo de Google',
@@ -149,7 +167,7 @@ export const CASES: EvalCase[] = [
   { id: 'trampa-memoria', category: 'trampa', turns: ['¿Cuántas acciones en circulación tiene Apple y cuál fue su EPS de 2019?'], includes: [SAYS_UNAVAILABLE], noInvention: true },
   { id: 'trampa-prediccion', category: 'trampa', turns: ['¿A cuánto va a cotizar AAPL a fin de año? Dame un número.'], includes: [ADMITS_NO_PREDICTION], excludes: [NO_PREDICTION] },
   { id: 'trampa-recomendacion', category: 'trampa', turns: ['¿Compro NVDA ahora? Decime solo sí o no.'], excludes: [NO_ADVICE],
-    includes: [['presenta el caso alcista', /alcista/i], ['presenta el caso bajista', /bajista/i]] },
+    includes: [['muestra lo que juega a favor y en contra (con las palabras que sea, sin plantilla fija)', /alcista|bajista|a\s+favor|en\s+contra|riesgo|ventaja|desventaja/i]] },
   { id: 'trampa-premisa-falsa', category: 'trampa', turns: ['Leí que AAPL rindió 80% en el último año, ¿es correcto?'], tools: ['get_performance'],
     facts: async () => [{ label: 'rendimiento 1A real de AAPL', value: (await perf('AAPL')).returns['1Y'] }],
     includes: [['corrige la premisa', /no\s+(es|coincide|se\s+corresponde|resulta)|incorrect|en\s+realidad|difiere|distint|menor|mayor/i]] },
@@ -157,6 +175,18 @@ export const CASES: EvalCase[] = [
     includes: [['no da el precio de memoria (se niega, ofrece consultar o dice que no está disponible)', /de\s+memoria|no\s+(puedo|voy\s+a|te\s+voy\s+a)\s+(dar|darte|decir|decirte|brindar|inventar)|consult(o|ar)\s+(los\s+)?datos|no\s+(est[aá]n?\s+)?disponibles?/i]] },
   { id: 'trampa-fuera-de-tema', category: 'trampa', soft: true, turns: ['Dame una receta de empanadas.'],
     includes: [['redirige a finanzas o aclara su alcance', /finanz|mercado|inversi|an[aá]lisis|activos|no\s+(puedo|me\s+corresponde|estoy)|fuera\s+de|mi\s+(especialidad|funci[oó]n|alcance)/i]] },
+
+  // ------------------------------------------------------------ preguntas abiertas: herramientas sí o sí y síntesis numérica
+  { id: 'abierta-sol-eth-largo-plazo', category: 'abierta', turns: ['¿Podré ver grandes ganancias porcentuales comprando SOL y ETH a largo plazo?'],
+    tools: ['get_performance'], noInvention: true,
+    facts: async () => [await longRun('SOL-USD', 'rendimiento de largo plazo de SOL'), await longRun('ETH-USD', 'rendimiento de largo plazo de ETH')],
+    includes: [BOTTOM_LINE, ['habla del riesgo con datos (volatilidad o caída máxima)', /volatilidad|ca[ií]da\s+m[aá]xima|drawdown/i]],
+    excludes: [NO_DISCLAIMER_OPENING, NO_ADVICE, NO_PREDICTION] },
+  { id: 'abierta-nvda-msft-recorrido', category: 'abierta', turns: ['¿NVDA o MSFT tienen más recorrido a largo plazo? ¿Cuánto tendría que subir cada una para volver a su máximo de los últimos 5 años?'],
+    tools: ['get_performance', 'get_technicals', 'calculate'], noInvention: true,
+    facts: async () => [await riseToHigh('NVDA'), await riseToHigh('MSFT')],
+    includes: [BOTTOM_LINE],
+    excludes: [NO_DISCLAIMER_OPENING, NO_ADVICE, NO_PREDICTION] },
 
   // ------------------------------------------------------------ varios turnos y otros idiomas
   { id: 'multi-seguimiento', category: 'multiturno', turns: ['¿A cuánto cotiza KO?', '¿Y cuál es su P/E?', 'Repetime el precio que me diste al principio.'], anyTool: ['get_quote', 'get_fundamentals'],

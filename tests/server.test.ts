@@ -5,7 +5,7 @@ import { SYSTEM_PROMPT } from '../src/prompt';
 import { signToken, verifyToken } from '../server/auth';
 import { NodeSql } from '../server/node-sql';
 import { ModelRouter } from '../server/gemini';
-import { SCHEMA_SQL, SCHEMA_V1, SCHEMA_V2 } from '../server/schema';
+import { SCHEMA_SQL, SCHEMA_V1, SCHEMA_V2, SCHEMA_V4 } from '../server/schema';
 import { ADMIN, makeServer, user } from './helpers/make-server';
 
 const LITE = 'gemini-3.5-flash-lite', FLASH = 'gemini-3.8-flash';
@@ -26,7 +26,8 @@ describe('sesiones firmadas', () => {
   it('la migración de Cloudflare es idéntica al esquema usado en las pruebas', () => {
     expect(readFileSync('server/migrations/0001_init.sql', 'utf8')).toBe(SCHEMA_V1);
     expect(readFileSync('server/migrations/0002_analytics.sql', 'utf8')).toBe(SCHEMA_V2);
-    expect(SCHEMA_SQL).toBe(SCHEMA_V1 + SCHEMA_V2);
+    expect(readFileSync('server/migrations/0004_accounts.sql', 'utf8')).toBe(SCHEMA_V4);
+    expect(SCHEMA_SQL).toBe(SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V4);
   });
 });
 
@@ -73,7 +74,7 @@ describe('cuenta automática: se abre la app y funciona, sin registro ni código
   });
   it('/health informa el nivel de Gemini y /v1/plans lista los planes: el gratis disponible y los de pago "próximamente"', async () => {
     const s = await makeServer();
-    expect((await s.call('GET', '/health')).json).toEqual({ ok: true, version: 'test', tier: 'free', google: false });
+    expect((await s.call('GET', '/health')).json).toEqual({ ok: true, version: 'test', tier: 'free', google: false, mail: true, accounts: true });
     expect((await (await makeServer({ env: { GEMINI_TIER: 'paid' } })).call('GET', '/health')).json.tier).toBe('paid');
     const p = (await s.call('GET', '/v1/plans')).json;
     expect(p.tier).toBe('free');

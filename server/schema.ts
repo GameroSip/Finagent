@@ -80,4 +80,31 @@ CREATE INDEX IF NOT EXISTS idx_events_user_day ON events (user_id, day);
 CREATE INDEX IF NOT EXISTS idx_events_name_day ON events (name, day);
 CREATE INDEX IF NOT EXISTS idx_feedback_ts ON feedback (ts);
 `;
-export const SCHEMA_SQL = SCHEMA_V1 + SCHEMA_V2;
+// Cuentas con perfil (migración 0004): correo y contraseña, usuario, nombre y país. Las cuentas automáticas y las de Google siguen en `users`;
+// esta tabla agrega el perfil. La contraseña se guarda como PBKDF2-SHA256 con sal propia y una "pimienta" secreta del servidor (nunca en texto).
+// `epoch` sube al cambiar o recuperar la contraseña: invalida todas las sesiones anteriores. Los códigos de correo se guardan con hash, no en texto.
+export const SCHEMA_V4 = `CREATE TABLE IF NOT EXISTS accounts (
+  user_id TEXT PRIMARY KEY,
+  email TEXT UNIQUE,
+  email_verified INTEGER NOT NULL DEFAULT 0,
+  pass_hash TEXT,
+  username TEXT UNIQUE,
+  display_name TEXT,
+  country TEXT,
+  google_sub TEXT UNIQUE,
+  epoch INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS email_codes (
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  email TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, kind)
+);
+`;
+
+export const SCHEMA_SQL = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V4;

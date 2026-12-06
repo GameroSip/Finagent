@@ -20,6 +20,7 @@
 <table>
 <tr><th>Dato</th><th>Para qué</th><th>Dónde queda</th></tr>
 <tr><td>Un identificador aleatorio de tu instalación (no es tu nombre ni tu correo)</td><td>Crear tu cuenta anónima y aplicar los límites de uso de tu plan</td><td>Servidor de FinAgent</td></tr>
+<tr><td><strong>Solo si creás una cuenta</strong> (es opcional: podés usar la app como invitado): tu correo, tu nombre de usuario, tu nombre, tu nacionalidad y tu contraseña cifrada (PBKDF2 con sal y un secreto del servidor; nunca en texto). Si entrás con Google, solo un identificador de tu cuenta de Google y los datos de perfil que vos elijas completar</td><td>Identificarte en cualquier teléfono, recuperar tu cuenta con un código por correo y tratarte por tu nombre en la app y en las respuestas</td><td>Servidor de FinAgent</td></tr>
 <tr><td>Cuántas consultas hacés, qué modelo de IA se usó y cuántos «tokens» consumieron</td><td>Aplicar los límites de tu plan y controlar la capacidad del servicio</td><td>Servidor de FinAgent</td></tr>
 <tr><td>El texto de tus consultas al asistente</td><td>Generar la respuesta. Se procesa en el servidor y se envía a Google (Gemini). <strong>El servidor no lo guarda.</strong></td><td>Solo se transmite</td></tr>
 <tr><td>Lo que dictás con el micrófono: lo procesa el reconocimiento de voz de tu teléfono (el servicio de voz de Android, de Google), que convierte la voz en texto en el dispositivo o en los servidores de Google según tu configuración. FinAgent no recibe ni guarda ese audio, solo el texto que vos decidís enviar</td><td>Escribir tu consulta con la voz</td><td>Solo en tu teléfono</td></tr>
@@ -37,10 +38,11 @@
 <ul>
 <li><strong>Google (Gemini)</strong>: recibe el texto de tus consultas y, cuando lo pedís, el audio o el archivo que adjuntás, para generar las respuestas. Mientras el servidor use el nivel gratuito de la API de Gemini, Google puede usar el contenido enviado para mejorar sus productos, según sus propios términos.</li>
 <li><strong>Cloudflare</strong>: aloja el servidor y la base de datos de FinAgent.</li>
+<li><strong>Resend</strong>: solo si creás una cuenta con correo, envía a tu correo los códigos para verificarlo y para recuperar tu contraseña.</li>
 <li><strong>Google (Firebase Cloud Messaging)</strong>: solo si activás los avisos del dólar o del resumen diario, entrega esas notificaciones a tu teléfono.</li>
 <li><strong>Fuentes de datos de mercado</strong>: la aplicación consulta directamente desde tu teléfono a Yahoo Finance, DolarAPI, ArgentinaDatos, Google News, alternative.me y CoinGecko. Esos servicios reciben los datos técnicos de toda conexión a internet (por ejemplo, tu dirección IP) y se rigen por sus propias políticas.</li>
 </ul>
-<p><strong>No vendemos datos, no mostramos publicidad y no pedimos</strong> tu nombre, correo, ubicación ni contactos.</p>
+<p><strong>No vendemos datos, no mostramos publicidad y no pedimos</strong> tu ubicación ni tus contactos. Tu correo, tu nombre y tu nacionalidad solo se piden si elegís crear una cuenta. Si tenés perfil, tu nombre de pila viaja junto a tus consultas al asistente (y por lo tanto a Gemini) para que te trate por tu nombre.</p>
 
 <h2>5. Cuánto tiempo los conservamos</h2>
 <p>Los datos del servidor se conservan mientras tu cuenta exista. Cuando la eliminás, se borra todo lo que el servidor guarda de vos (cuenta, uso, estadísticas, comentarios, reportes y votos). Pueden quedar contadores técnicos de límites que ya no se pueden asociar a ninguna persona.</p>

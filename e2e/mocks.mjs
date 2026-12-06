@@ -112,7 +112,7 @@ const PLAN_LIST = [
   { ...PLUS, blurb: 'Más conversaciones por día.', deepModelLabel: null, deepMonthlyLimit: 0, hasFallback: false },
   { id: 'pro', label: 'Pro', modelLabel: 'Gemini 3.5 Flash-Lite', dailyLimit: 30, monthlyLimit: 600, available: false, blurb: 'El máximo de conversaciones por día.', deepModelLabel: 'Gemini 3.1 Pro', deepMonthlyLimit: 30, hasFallback: false },
 ];
-const fresh = () => ({ used: 0, month: 0, turn: 0, plan: 'free', capacity: null, banned: false, tokens: new Set(), deviceAuths: 0, interest: [], deleted: 0, failDelete: false, consent: null, consentCalls: [], events: [], eventBatches: 0, feedback: [], votes: [], rawBodies: [] });
+const fresh = () => ({ accountsOn: true, accounts: [], byToken: new Map(), lastCode: null, mail: true, mails: 0, used: 0, month: 0, turn: 0, plan: 'free', capacity: null, banned: false, tokens: new Set(), deviceAuths: 0, interest: [], deleted: 0, failDelete: false, consent: null, consentCalls: [], events: [], eventBatches: 0, feedback: [], votes: [], rawBodies: [] });
 export const apiState = fresh();
 export const resetApi = () => Object.assign(apiState, fresh());
 const planNow = () => (apiState.plan === 'plus' ? PLUS : FREE);
@@ -121,7 +121,30 @@ const remaining = () => ({ day: Math.max(0, planNow().dailyLimit - apiState.used
 export function finagentApi(method, path, headers, body) {
   const j = (o, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
   if (method === 'OPTIONS') return { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' }, body: '' };
-  if (path === '/health') return j({ ok: true, version: 'mock', tier: 'free', google: false });
+  if (path === '/health') return j({ ok: true, version: 'mock', tier: 'free', google: false, mail: apiState.mail, accounts: apiState.accountsOn });
+  // ---- cuentas con correo (como el servidor real, simplificado)
+  const prof = (a) => ({ username: a.username, name: a.name, country: a.country, email: a.email, emailVerified: a.verified, hasPassword: true, google: false, complete: true });
+  const sess = (a) => { const tk = `tok-acc-${a.username}-${++apiState.deviceAuths}`; apiState.tokens.add(tk); apiState.byToken.set(tk, a); return { token: tk, plan: planNow(), tier: 'free', expiresAt: Date.now() + 90 * 86400e3, profile: prof(a) }; };
+  const code = () => { apiState.lastCode = String(100000 + Math.floor(Math.random() * 899999)); apiState.mails++; return apiState.mail ? 'sent' : 'off'; };
+  if (path === '/v1/auth/register') {
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(body.email ?? '')) return j({ error: 'email' }, 400);
+    if (apiState.accounts.some((a) => a.email === body.email.toLowerCase())) return j({ error: 'email_taken' }, 409);
+    if (apiState.accounts.some((a) => a.username === body.username)) return j({ error: 'username_taken' }, 409);
+    const a = { email: body.email.toLowerCase(), password: body.password, username: body.username, name: body.name, country: body.country, verified: false };
+    apiState.accounts.push(a); const mail = code();
+    return j({ ...sess(a), mail });
+  }
+  if (path === '/v1/auth/login') {
+    const a = apiState.accounts.find((x) => (x.email === String(body.login).toLowerCase() || x.username === String(body.login).replace(/^@/, '').toLowerCase()) && x.password === body.password);
+    return a ? j(sess(a)) : j({ error: 'credentials' }, 401);
+  }
+  if (path.startsWith('/v1/auth/username')) { const u = new URL('https://x' + path).searchParams.get('u'); return j({ available: !apiState.accounts.some((a) => a.username === u) && u !== 'tomado' }); }
+  if (path === '/v1/auth/forgot') { if (!apiState.mail) return j({ error: 'mail_off' }, 503); if (apiState.accounts.some((a) => a.email === body.email)) code(); return j({ ok: true }); }
+  if (path === '/v1/auth/reset') {
+    const a = apiState.accounts.find((x) => x.email === body.email);
+    if (!a || body.code !== apiState.lastCode) return j({ error: 'code_invalid', attemptsLeft: 4 }, 400);
+    a.password = body.password; a.verified = true; apiState.lastCode = null; return j(sess(a));
+  }
   if (path === '/v1/plans') return j({ tier: 'free', plans: PLAN_LIST });
   if (path === '/v1/auth/device') {              // cuenta automática: sin registro ni códigos
     if (apiState.banned) return j({ error: 'disabled' }, 403);
@@ -131,7 +154,12 @@ export function finagentApi(method, path, headers, body) {
   const tok = (headers.authorization ?? '').replace('Bearer ', '');
   if (!apiState.tokens.has(tok)) return j({ error: 'session' }, 401);
   if (method === 'DELETE' && path === '/v1/account') { if (apiState.failDelete) return j({ error: 'boom' }, 503); apiState.deleted++; apiState.tokens.delete(tok); return j({ ok: true }); }
-  if (path === '/v1/me') return j({ plan: planNow(), remaining: remaining(), resetsOn: '2026-10-20', tier: 'free' });
+  const acc = apiState.byToken.get(tok);
+  if (path === '/v1/me') return j({ plan: planNow(), remaining: remaining(), resetsOn: '2026-10-20', tier: 'free', ...(acc ? { profile: prof(acc) } : { profile: { username: null, name: null, country: null, email: null, emailVerified: false, hasPassword: false, google: false, complete: false } }) });
+  if (path === '/v1/auth/verify') { if (!acc || body.code !== apiState.lastCode) return j({ error: 'code_invalid', attemptsLeft: 4 }, 400); acc.verified = true; apiState.lastCode = null; return j({ profile: prof(acc) }); }
+  if (path === '/v1/auth/verify/resend') return j({ mail: code() });
+  if (path === '/v1/profile') { if (!acc) return j({ error: 'session' }, 401); Object.assign(acc, { ...(body.name ? { name: body.name } : {}), ...(body.username ? { username: body.username } : {}), ...(body.country ? { country: body.country } : {}) }); return j({ profile: prof(acc) }); }
+  if (path === '/v1/auth/password') { if (!acc || body.current !== acc.password) return j({ error: 'current' }, 401); acc.password = body.password; return j(sess(acc)); }
   if (path === '/v1/interest') {
     if (body.feature) { const first = !apiState.votes.includes(body.feature); if (first) apiState.votes.push(body.feature); return j({ ok: true, first }); }
     if (!apiState.interest.includes(body.plan)) apiState.interest.push(body.plan); return j({ ok: true, first: true });
@@ -150,6 +178,7 @@ export function finagentApi(method, path, headers, body) {
     apiState.plan = 'plus'; return j({ plan: PLUS, unchanged: false, remaining: remaining() });
   }
   if (path === '/v1/generate') {
+    apiState.lastGenerate = body;
     if (apiState.capacity === 'minute') return j({ error: 'capacity', scope: 'minute', retryAfterSec: 30, tier: 'free' }, 503);
     if (apiState.capacity === 'day') return j({ error: 'capacity', scope: 'day', retryAfterSec: 7200, tier: 'free' }, 503);
     let turn = body.turn;

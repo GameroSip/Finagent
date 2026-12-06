@@ -1,8 +1,10 @@
 // Cliente del servidor de FinAgent: cuenta automática (sin registro), plan y límites, y transporte de las consultas al modelo.
 // Si la app se compila con VITE_API_BASE, funciona SIN que el usuario cargue ninguna clave de Gemini ni ningún código.
 import { http } from './http';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
 import type { GenerateArgs, GenerateResult, Transport } from './transport';
+import { getAccountProfile, setAccountProfile, type AccountProfile } from './persona';
+export type { AccountProfile } from './persona';
 
 let apiBase: string = String((import.meta as any).env?.VITE_API_BASE ?? '').replace(/\/+$/, '');
 export const getApiBase = (): string => apiBase;
@@ -41,7 +43,7 @@ export function getSession(): Session | null {
 export const hasSession = (): boolean => !!getSession();
 /** Solo para pruebas: olvida el identificador de este teléfono (equivale a reinstalar la app). */
 export const forgetDevice = (): void => store.remove(DEVICE_KEY);
-export function signOut(): void { store.remove(SESSION_KEY); quota = {}; notifyQuota(); }
+export function signOut(): void { store.remove(SESSION_KEY); setAccountProfile(null); quota = {}; notifyQuota(); }
 
 // ------------------------------------------------------------------ plan y consultas que quedan (visibles en la app)
 export interface QuotaInfo { remaining?: Remaining; plan?: PlanInfo; resetsOn?: string; tier?: Tier }
@@ -163,8 +165,101 @@ export async function fetchMe(): Promise<QuotaInfo> {
   const r = await authed('GET', '/v1/me');
   if (r.status !== 200) throw new ServerBusyError('busy');
   setQuota({ plan: r.json.plan, remaining: r.json.remaining, resetsOn: r.json.resetsOn, tier: r.json.tier });
+  if (r.json.profile) setAccountProfile(r.json.profile.username || r.json.profile.email || r.json.profile.google ? r.json.profile : null);
   return quota;
 }
+
+// ------------------------------------------------------------------ cuentas con correo y contraseña, perfil
+export type AccountErrorCode = 'email' | 'email_taken' | 'username_taken' | 'username_length' | 'username_chars' | 'username_reserved' | 'name' | 'country'
+  | 'password_short' | 'password_long' | 'password_weak' | 'password_common' | 'credentials' | 'locked' | 'current' | 'code_invalid' | 'code_expired' | 'code_locked' | 'code_missing'
+  | 'mail_off' | 'no_email' | 'rate' | 'disabled' | 'network' | 'other';
+export class AccountError extends Error { constructor(public code: AccountErrorCode, public attemptsLeft?: number) { super(code); this.name = 'AccountError'; } }
+export function accountMessage(e: AccountError): string {
+  const M: Record<AccountErrorCode, string> = {
+    email: 'Revisá el correo: no parece una dirección válida.', email_taken: 'Ya hay una cuenta con ese correo. Probá iniciar sesión.',
+    username_taken: 'Ese nombre de usuario ya está en uso.', username_length: 'El usuario tiene que tener entre 3 y 20 caracteres.',
+    username_chars: 'El usuario puede tener letras, números, punto y guion bajo (sin empezar ni terminar con un símbolo).', username_reserved: 'Ese nombre de usuario está reservado.',
+    name: 'Escribí tu nombre (al menos 2 letras).', country: 'Elegí tu país.',
+    password_short: 'La contraseña tiene que tener al menos 8 caracteres.', password_long: 'La contraseña es demasiado larga.',
+    password_weak: 'La contraseña tiene que combinar letras y números.', password_common: 'Esa contraseña es demasiado común. Elegí otra.',
+    credentials: 'El correo, el usuario o la contraseña no coinciden.', locked: 'Demasiados intentos fallidos. Esperá un rato o recuperá tu contraseña.',
+    current: 'La contraseña actual no es correcta.', code_invalid: 'El código no es correcto.', code_expired: 'El código venció. Pedí uno nuevo.',
+    code_locked: 'Demasiados intentos con ese código. Pedí uno nuevo.', code_missing: 'No hay un código pendiente. Pedí uno nuevo.',
+    mail_off: 'El envío de correos todavía no está activo.', no_email: 'Tu cuenta no tiene un correo asociado.',
+    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', disabled: 'Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.',
+    network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.', other: 'Algo salió mal. Intentá de nuevo en un momento.',
+  };
+  const base = t(M[e.code]);
+  return e.code === 'code_invalid' && e.attemptsLeft !== undefined ? `${base} ${t(e.attemptsLeft === 1 ? 'Te queda 1 intento.' : 'Te quedan {n} intentos.', { n: e.attemptsLeft })}` : base;
+}
+const ACC_CODES: Record<string, true> = Object.fromEntries('email email_taken username_taken username_length username_chars username_reserved name country password_short password_long password_weak password_common credentials locked current code_invalid code_expired code_locked code_missing mail_off no_email'.split(' ').map((k) => [k, true]));
+const accErr = (r: { status: number; json: any }): AccountError => {
+  const c = String(r.json?.error ?? '');
+  if (r.status === 403) return new AccountError('disabled');
+  if (c && c !== 'rate' && c !== 'signups_ip' && c in ACC_CODES) return new AccountError(c as AccountErrorCode, r.json?.attemptsLeft);
+  return new AccountError(r.status === 429 ? 'rate' : 'other');
+};
+const accCall = async (method: 'GET' | 'POST', path: string, body?: unknown, withSession = true) => { try { return await call(method, path, body, withSession); } catch { throw new AccountError('network'); } };
+const accAuthed = async (method: 'GET' | 'POST', path: string, body?: unknown) => { try { return await authed(method, path, body); } catch { throw new AccountError('network'); } };
+/** Guarda la sesión y el perfil que devuelve el servidor al entrar, registrarse o cambiar la contraseña. */
+function adopt(j: any): void {
+  if (j?.token) { const s: Session = { token: j.token, expiresAt: j.expiresAt, plan: j.plan }; store.set(SESSION_KEY, JSON.stringify(s)); setQuota({ plan: s.plan, tier: j.tier, remaining: undefined }); void fetchMe().catch(() => {}); }
+  if (j?.profile) setAccountProfile(j.profile);
+}
+const lang = (): string => getLang();
+export interface RegisterFields { email: string; password: string; username: string; name: string; country: string }
+/** Crea la cuenta (si venías como invitado, esa cuenta pasa a ser la nueva). `mail`: si se mandó el código de verificación. */
+export async function registerAccount(f: RegisterFields): Promise<{ profile: AccountProfile; mail: 'sent' | 'off' | 'failed' }> {
+  const r = await accCall('POST', '/v1/auth/register', { ...f, lang: lang() });
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return { profile: r.json.profile, mail: r.json.mail };
+}
+export async function loginAccount(login: string, password: string): Promise<AccountProfile> {
+  const r = await accCall('POST', '/v1/auth/login', { login, password }, false);
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return r.json.profile;
+}
+export async function verifyEmailCode(code: string): Promise<AccountProfile> {
+  const r = await accAuthed('POST', '/v1/auth/verify', { code });
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return r.json.profile;
+}
+export async function resendVerification(): Promise<'sent' | 'off' | 'failed'> {
+  const r = await accAuthed('POST', '/v1/auth/verify/resend', { lang: lang() });
+  if (r.status !== 200) throw accErr(r);
+  return r.json.mail;
+}
+export async function forgotPassword(email: string): Promise<void> {
+  const r = await accCall('POST', '/v1/auth/forgot', { email, lang: lang() }, false);
+  if (r.status !== 200) throw accErr(r);
+}
+export async function resetPassword(email: string, code: string, password: string): Promise<AccountProfile> {
+  const r = await accCall('POST', '/v1/auth/reset', { email, code, password }, false);
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return r.json.profile;
+}
+export async function changePassword(current: string, password: string): Promise<void> {
+  const r = await accAuthed('POST', '/v1/auth/password', { current, password });
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json);
+}
+export async function updateProfile(f: Partial<Pick<RegisterFields, 'username' | 'name' | 'country'>>): Promise<AccountProfile> {
+  const r = await accAuthed('POST', '/v1/profile', f);
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return r.json.profile;
+}
+export async function usernameAvailable(u: string): Promise<{ available: boolean; reason?: string }> {
+  const r = await accCall('GET', `/v1/auth/username?u=${encodeURIComponent(u)}`, undefined, false);
+  if (r.status !== 200) throw accErr(r);
+  return r.json;
+}
+export const accountProfile = (): AccountProfile | null => getAccountProfile();
+/** ¿Esta sesión es de una cuenta (correo o Google) y no de invitado? */
+export const isSignedIn = (): boolean => { const p = getAccountProfile(); return !!p && (p.hasPassword || p.google || !!p.email); };
+let serverMail = false, serverAccounts = false;
+/** ¿El servidor ya tiene cuentas con correo? (un servidor viejo no: la app muestra "Próximamente"). */
+export const accountsAvailable = (): boolean => serverAccounts;
+export const mailAvailable = (): boolean => serverMail;
 
 /** Catálogo de planes (lo arma el servidor: una sola fuente de verdad). */
 export async function fetchPlans(): Promise<{ tier: Tier; plans: PlanEntry[] }> {
@@ -273,10 +368,13 @@ export function googleMessage(e: GoogleError): string {
     rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.', provider: 'Google no pudo completar el inicio de sesión.', other: 'No pude iniciar sesión con Google. Intentá de nuevo en un momento.' } as const)[e.code] + (e.code === 'provider' && e.detail ? ` (${e.detail})` : ''));
 }
 /** Pregunta al servidor si tiene habilitado el inicio de sesión con Google. */
-export async function fetchServerFlags(): Promise<{ google: boolean }> {
-  try { const r = await call('GET', '/health', undefined, false); serverGoogle = r.status === 200 && !!r.json?.google; } catch { serverGoogle = false; }
-  return { google: serverGoogle };
+export async function fetchServerFlags(): Promise<{ google: boolean; mail: boolean; accounts: boolean }> {
+  try { const r = await call('GET', '/health', undefined, false); serverGoogle = r.status === 200 && !!r.json?.google; serverMail = r.status === 200 && !!r.json?.mail; serverAccounts = r.status === 200 && !!r.json?.accounts; } catch { serverGoogle = false; }
+  return { google: serverGoogle, mail: serverMail, accounts: serverAccounts };
 }
+/** Nombre que sugirió Google al entrar (no se guarda en el servidor: la persona decide si lo usa en su perfil). */
+let googleSuggest = '';
+export const googleSuggestedName = (): string => googleSuggest;
 export async function signInWithGoogle(): Promise<Session> {
   if (!googleProvider) throw new GoogleError('unavailable');
   let idToken: string;
@@ -292,6 +390,8 @@ export async function signInWithGoogle(): Promise<Session> {
     const s: Session = { token: r.json.token, expiresAt: r.json.expiresAt, plan: r.json.plan };
     store.set(SESSION_KEY, JSON.stringify(s));
     setQuota({ plan: s.plan, tier: r.json.tier, remaining: undefined });
+    if (r.json.profile) setAccountProfile(r.json.profile);
+    googleSuggest = r.json.suggest?.name ?? '';
     void fetchMe().catch(() => {});
     return s;
   }

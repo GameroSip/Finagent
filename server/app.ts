@@ -10,7 +10,9 @@ import { chainFor, type ModelRouter } from './gemini';
 import { googleJwks, verifyGoogleIdToken, type JwksFetcher } from './google';
 import { computeMetrics, METRIC_EVENT_NAMES, addDays } from './metrics';
 import { cleanEvent, FEATURES, FEEDBACK_KINDS } from '../src/telemetry';
-import type { SqlStore, UserRow } from './store';
+import type { AccountRow, SqlStore, UserRow } from './store';
+import { checkEmail, cleanProfile, CODE_MAX_ATTEMPTS, CODE_TTL_MS, codeHash, codeMail, DEFAULT_ITER, hashPassword, needsRehash, newMailCode, passwordIssue, profileOf, resendMailer, verifyPassword, type Mailer } from './accounts';
+import { normUsername, usernameIssue } from '../src/countries';
 
 export interface Env {
   JWT_SECRET: string; ADMIN_TOKEN: string;
@@ -22,8 +24,12 @@ export interface Env {
   NEW_ACCOUNTS_PER_IP_DAY?: string; // cuentas nuevas por dirección IP y día (por defecto 5; en una prueba pública conviene subirlo: las operadoras móviles comparten IP entre muchos clientes)
   MAX_NEW_USERS_PER_DAY?: string;   // cuentas automáticas nuevas por día en total
   GOOGLE_CLIENT_ID?: string;        // client ID(s) de Google (separados por coma): si está, se habilita el inicio de sesión con Google
+  RESEND_API_KEY?: string;          // clave de Resend: si está (con MAIL_FROM), se mandan los códigos de verificación y de recuperación por correo
+  MAIL_FROM?: string;               // remitente, p. ej. "FinAgent <hola@tudominio.com>" (sin dominio propio verificado, Resend solo entrega a tu propia dirección)
+  PASSWORD_PEPPER?: string;         // secreto extra para las contraseñas (si falta se usa JWT_SECRET); no se cambia una vez que hay cuentas
+  PBKDF2_ITER?: string;             // rondas de PBKDF2 (por defecto 50.000; con Workers pago se puede subir)
 }
-export interface Deps { store: SqlStore; env: Env; router: ModelRouter; now?: () => Date; tz?: string; version?: string; jwks?: JwksFetcher }
+export interface Deps { store: SqlStore; env: Env; router: ModelRouter; now?: () => Date; tz?: string; version?: string; jwks?: JwksFetcher; mailer?: Mailer | null }
 
 const TOKEN_TTL_SEC = 90 * 24 * 3600;     // la sesión dura 90 días
 const TURN_TTL_MS = 10 * 60_000;          // una respuesta tiene 10 minutos para completarse
@@ -88,6 +94,7 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     const p = m ? await verifyToken(m[1], env.JWT_SECRET, Math.floor(now().getTime() / 1000)) : null;
     const user = p ? await store.getUser(p.sub) : null;
     if (!user || user.disabled) throw new HttpError(401, { error: 'session' });
+    if (p!.ep !== undefined && (await store.getAccount(user.id))?.epoch !== p!.ep) throw new HttpError(401, { error: 'session' });   // contraseña cambiada: esta sesión ya no vale
     return { user, plan: PLANS[user.plan as PlanId] ?? PLANS.free };
   }
 
@@ -131,6 +138,10 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     if (!id) return json(401, { error: 'google_token' });
     const code = `google:${id.sub}`;
     let user = await store.findUser(code, '-'), linked = false;
+    if (!user && id.email && id.emailVerified) {   // ya tenía cuenta con ese correo (verificado): entra a esa misma cuenta y queda vinculada a Google
+      const acc = await store.accountByEmail(id.email);
+      if (acc?.email_verified) user = await store.getUser(acc.user_id);
+    }
     if (!user) {
       const m = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '');
       const p = m ? await verifyToken(m[1], env.JWT_SECRET, Math.floor(now().getTime() / 1000)) : null;
@@ -143,13 +154,166 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
       }
     }
     if (user.disabled) return json(403, { error: 'disabled' });
-    const iat = Math.floor(now().getTime() / 1000);
-    return json(200, { token: await signToken({ sub: user.id, iat, exp: iat + TOKEN_TTL_SEC }, env.JWT_SECRET), plan: planInfo(PLANS[user.plan] ?? PLANS.free), tier, linked, expiresAt: (iat + TOKEN_TTL_SEC) * 1000 });
+    // Solo se guarda el identificador de Google (como siempre). El correo del token se usa al vuelo para entrar a una cuenta existente
+    // con ese correo verificado; el nombre vuelve a la app solo como sugerencia para completar el perfil (la persona decide si lo guarda).
+    if (!(await store.getAccount(user.id))?.google_sub) await store.upsertAccount(user.id, { google_sub: id.sub }, now().toISOString());
+    const account = await store.getAccount(user.id);
+    return json(200, { ...(await sessionBody(user, account)), linked, profile: profileOf(account, user), suggest: { name: id.name ?? null } });
+  }
+
+
+  // ------------------------------------------------------------------ cuentas con correo y contraseña
+  const pepper = () => env.PASSWORD_PEPPER || env.JWT_SECRET;
+  const iterations = () => Math.min(Math.max(num(env.PBKDF2_ITER, DEFAULT_ITER), 10_000), 600_000);
+  const mailer: Mailer | null = d.mailer !== undefined ? d.mailer : env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM) : null;
+  const hourKey = () => Math.floor(now().getTime() / 3_600_000);
+  /** Límite por hora: true si todavía hay lugar. */
+  const allow = async (key: string, max: number) => await store.incr(`rl:${key}:${hourKey()}`, 1) <= max;
+  const tooMany = () => json(429, { error: 'rate', retryAfterSec: 3600 - Math.floor(now().getTime() / 1000) % 3600 });
+  async function sessionBody(user: UserRow, account: AccountRow | null) {
+    const iat = Math.floor(now().getTime() / 1000), ep = account?.pass_hash ? account.epoch : undefined;
+    return { token: await signToken({ sub: user.id, iat, exp: iat + TOKEN_TTL_SEC, ...(ep !== undefined ? { ep } : {}) }, env.JWT_SECRET), plan: planInfo(PLANS[user.plan] ?? PLANS.free), tier, expiresAt: (iat + TOKEN_TTL_SEC) * 1000 };
+  }
+  async function sendCode(user: UserRow, account: AccountRow, kind: 'verify' | 'reset', lang: string): Promise<'sent' | 'off' | 'failed'> {
+    if (!mailer || !account.email) return 'off';
+    const code = newMailCode();
+    await store.putCode({ user_id: user.id, kind, code_hash: await codeHash(code, env.JWT_SECRET, user.id, kind), email: account.email, expires_at: now().getTime() + CODE_TTL_MS });
+    return (await mailer.send(codeMail(kind, account.email, code, account.display_name ?? '', lang))) ? 'sent' : 'failed';
+  }
+  /** Revisa un código de correo: ok, o el motivo (vencido, incorrecto con intentos que quedan, demasiados intentos). */
+  async function checkCode(userId: string, kind: 'verify' | 'reset', code: string): Promise<{ ok: true } | { error: string; attemptsLeft?: number }> {
+    const row = await store.getCode(userId, kind);
+    if (!row) return { error: 'code_missing' };
+    if (row.expires_at < now().getTime()) return { error: 'code_expired' };
+    if (row.attempts >= CODE_MAX_ATTEMPTS) return { error: 'code_locked' };
+    if (!/^\d{6}$/.test(code) || !timingSafeEqual(await codeHash(code, env.JWT_SECRET, userId, kind), row.code_hash)) {
+      await store.bumpCode(userId, kind);
+      return { error: 'code_invalid', attemptsLeft: Math.max(0, CODE_MAX_ATTEMPTS - row.attempts - 1) };
+    }
+    await store.dropCode(userId, kind);
+    return { ok: true };
+  }
+  const langOf = (b: any) => (['es', 'en', 'pt'].includes(b?.lang) ? b.lang : 'es');
+
+  /** Crear cuenta con correo y contraseña. Si la persona venía como invitada, esa cuenta se convierte (conserva plan y uso). */
+  async function register(req: Request): Promise<Response> {
+    const ip = clientIp(req), dt = localDates(now(), tz);
+    if (!(await allow(`reg:${ip}`, 30))) return tooMany();   // las operadoras móviles comparten IP: el tope real de cuentas nuevas es NEW_ACCOUNTS_PER_IP_DAY
+    const b = await readJson(req), email = checkEmail(b.email), password = String(b.password ?? '');
+    if (!email) return json(400, { error: 'email' });
+    const pw = passwordIssue(password); if (pw) return json(400, { error: `password_${pw}` });
+    for (const k of ['username', 'name', 'country']) if (b[k] === undefined) return json(400, { error: k });
+    const prof = await cleanProfile(b, store, null);
+    if ('error' in prof) return json(prof.error === 'username_taken' ? 409 : 400, prof);
+    if (await store.accountByEmail(email)) return json(409, { error: 'email_taken' });
+    const m = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '');
+    const p = m ? await verifyToken(m[1], env.JWT_SECRET, Math.floor(now().getTime() / 1000)) : null;
+    const cur = p ? await store.getUser(p.sub) : null;
+    let user: UserRow;
+    if (cur && !cur.disabled && cur.code === 'device' && !(await store.getAccount(cur.id))) { await store.convertUser(cur.id, `email:${cur.id}`, '-'); user = { ...cur, code: `email:${cur.id}`, device_id: '-' }; }
+    else {
+      if (await store.peek(`new:all:${dt.day}`) >= num(env.MAX_NEW_USERS_PER_DAY, 300)) return capacity('signups', secondsToMidnight(now(), tz));
+      if (await store.peek(`new:ip:${ip}:${dt.day}`) >= num(env.NEW_ACCOUNTS_PER_IP_DAY, NEW_ACCOUNTS_PER_IP_DAY)) return json(429, { error: 'signups_ip', retryAfterSec: secondsToMidnight(now(), tz) });
+      const id = newId();
+      user = { id, code: `email:${id}`, device_id: '-', plan: 'free', created_at: now().toISOString(), disabled: 0, plan_code: null };
+      await store.createUser(user); await store.incr(`new:all:${dt.day}`, 1); await store.incr(`new:ip:${ip}:${dt.day}`, 1);
+    }
+    await store.upsertAccount(user.id, { ...prof, email, email_verified: 0, pass_hash: await hashPassword(password, pepper(), iterations()), epoch: 0 }, now().toISOString());
+    const account = (await store.getAccount(user.id))!;
+    const mail = await sendCode(user, account, 'verify', langOf(b));
+    await stat('register');
+    return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user), mail });
+  }
+
+  /** Iniciar sesión con correo o usuario y contraseña. El error es el mismo exista o no la cuenta. */
+  async function login(req: Request): Promise<Response> {
+    const ip = clientIp(req);
+    if (!(await allow(`login:${ip}`, 30))) return tooMany();
+    const b = await readJson(req), id = String(b.login ?? '').trim(), password = String(b.password ?? '');
+    if (!id || !password || password.length > 256) return json(400, { error: 'bad_request' });
+    const account = /^[^@]+@/.test(id) ? await store.accountByEmail(checkEmail(id) ?? '') : await store.accountByUsername(normUsername(id));
+    if (account && (await store.peek(`rl:loginfail:${account.user_id}:${hourKey()}`)) >= 8) return json(429, { error: 'locked', retryAfterSec: 3600 - Math.floor(now().getTime() / 1000) % 3600 });
+    const ok = account?.pass_hash ? await verifyPassword(password, account.pass_hash, pepper()) : (await hashPassword(password, pepper(), iterations()), false);   // sin cuenta se hace la misma cuenta: no se distingue por el tiempo
+    if (!ok || !account) { if (account) await store.incr(`rl:loginfail:${account.user_id}:${hourKey()}`, 1); return json(401, { error: 'credentials' }); }
+    const user = await store.getUser(account.user_id);
+    if (!user) return json(401, { error: 'credentials' });
+    if (user.disabled) return json(403, { error: 'disabled' });
+    if (needsRehash(account.pass_hash!, iterations())) await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()) }, now().toISOString());
+    return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user) });
+  }
+
+  async function verifyEmail(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    const r = await checkCode(user.id, 'verify', String((await readJson(req)).code ?? '').trim());
+    if ('error' in r) return json(r.error === 'code_invalid' ? 400 : r.error === 'code_locked' ? 429 : 410, r);
+    await store.upsertAccount(user.id, { email_verified: 1 }, now().toISOString());
+    return json(200, { profile: profileOf(await store.getAccount(user.id), user) });
+  }
+  async function resendVerify(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    if (!(await allow(`resend:${user.id}`, 3))) return tooMany();
+    const account = await store.getAccount(user.id);
+    if (!account?.email || account.email_verified) return json(400, { error: 'nothing_to_verify' });
+    return json(200, { mail: await sendCode(user, account, 'verify', langOf(await readJson(req))) });
+  }
+  /** Olvidé mi contraseña: siempre responde lo mismo (no revela si el correo tiene cuenta). */
+  async function forgot(req: Request): Promise<Response> {
+    if (!mailer) return json(503, { error: 'mail_off' });
+    const ip = clientIp(req), b = await readJson(req), email = checkEmail(b.email);
+    if (!email) return json(400, { error: 'email' });
+    if (!(await allow(`forgot:${ip}`, 10)) || !(await allow(`forgot:${email}`, 3))) return tooMany();
+    const account = await store.accountByEmail(email), user = account ? await store.getUser(account.user_id) : null;
+    if (account && user && !user.disabled) await sendCode(user, account, 'reset', langOf(b));
+    return json(200, { ok: true });
+  }
+  async function reset(req: Request): Promise<Response> {
+    const ip = clientIp(req);
+    if (!(await allow(`reset:${ip}`, 20))) return tooMany();
+    const b = await readJson(req), email = checkEmail(b.email), password = String(b.password ?? '');
+    const pw = passwordIssue(password); if (pw) return json(400, { error: `password_${pw}` });
+    const account = email ? await store.accountByEmail(email) : null, user = account ? await store.getUser(account.user_id) : null;
+    if (!account || !user) return json(400, { error: 'code_invalid', attemptsLeft: CODE_MAX_ATTEMPTS - 1 });
+    const r = await checkCode(user.id, 'reset', String(b.code ?? '').trim());
+    if ('error' in r) return json(r.error === 'code_invalid' ? 400 : r.error === 'code_locked' ? 429 : 410, r);
+    if (user.disabled) return json(403, { error: 'disabled' });
+    await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()), email_verified: 1, epoch: account.epoch + 1 }, now().toISOString());
+    const fresh = (await store.getAccount(user.id))!;
+    return json(200, { ...(await sessionBody(user, fresh)), profile: profileOf(fresh, user) });
+  }
+  /** Cambiar la contraseña (o crear una, si la cuenta es de Google y tiene correo). Cierra las demás sesiones. */
+  async function changePassword(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    if (!(await allow(`pwchange:${user.id}`, 10))) return tooMany();
+    const b = await readJson(req), account = await store.getAccount(user.id), password = String(b.password ?? '');
+    if (!account?.email) return json(400, { error: 'no_email' });
+    if (account.pass_hash && !(await verifyPassword(String(b.current ?? ''), account.pass_hash, pepper()))) return json(401, { error: 'current' });
+    const pw = passwordIssue(password); if (pw) return json(400, { error: `password_${pw}` });
+    await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()), epoch: account.epoch + 1 }, now().toISOString());
+    const fresh = (await store.getAccount(user.id))!;
+    return json(200, { ...(await sessionBody(user, fresh)), profile: profileOf(fresh, user) });
+  }
+  async function getProfile(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    return json(200, { profile: profileOf(await store.getAccount(user.id), user), mail: !!mailer });
+  }
+  async function putProfile(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    if (!(await allow(`profile:${user.id}`, 30))) return tooMany();
+    const prof = await cleanProfile(await readJson(req), store, user.id);
+    if ('error' in prof) return json(prof.error === 'username_taken' ? 409 : 400, prof);
+    await store.upsertAccount(user.id, prof, now().toISOString());
+    return json(200, { profile: profileOf(await store.getAccount(user.id), user) });
+  }
+  async function usernameAvailable(req: Request, url: URL): Promise<Response> {
+    if (!(await allow(`uname:${clientIp(req)}`, 120))) return tooMany();
+    const u = normUsername(url.searchParams.get('u')), issue = usernameIssue(u);
+    if (issue) return json(200, { available: false, reason: issue });
+    return json(200, { available: !(await store.accountByUsername(u)) });
   }
 
   async function me(req: Request): Promise<Response> {
     const { user, plan } = await authUser(req);
-    return json(200, { plan: planInfo(plan), remaining: await remainingFor(user, plan), resetsOn: localDates(now(), tz).nextDay, tier });
+    return json(200, { plan: planInfo(plan), remaining: await remainingFor(user, plan), resetsOn: localDates(now(), tz).nextDay, tier, profile: profileOf(await store.getAccount(user.id), user) });
   }
 
   /** Catálogo público de planes: la app lo muestra tal cual (una sola fuente de verdad). */
@@ -365,11 +529,21 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
       const route = `${req.method} ${url.pathname.replace(/\/+$/, '') || '/'}`;
       switch (route) {
         case 'GET /admin': return new Response(ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'", 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY' } });
-        case 'GET /health': return json(200, { ok: true, version: d.version ?? 'dev', tier, google: !!(env.GOOGLE_CLIENT_ID ?? '').trim() });
+        case 'GET /health': return json(200, { ok: true, version: d.version ?? 'dev', tier, google: !!(env.GOOGLE_CLIENT_ID ?? '').trim(), mail: !!mailer, accounts: true });
         case 'GET /v1/plans': return plans();
         case 'POST /v1/auth/device': return await deviceAuth(req);
         case 'POST /v1/auth/google': return await googleAuth(req);
         case 'GET /v1/me': return await me(req);
+        case 'POST /v1/auth/register': return await register(req);
+        case 'POST /v1/auth/login': return await login(req);
+        case 'POST /v1/auth/verify': return await verifyEmail(req);
+        case 'POST /v1/auth/verify/resend': return await resendVerify(req);
+        case 'POST /v1/auth/forgot': return await forgot(req);
+        case 'POST /v1/auth/reset': return await reset(req);
+        case 'POST /v1/auth/password': return await changePassword(req);
+        case 'GET /v1/auth/username': return await usernameAvailable(req, url);
+        case 'GET /v1/profile': return await getProfile(req);
+        case 'POST /v1/profile': return await putProfile(req);
         case 'POST /v1/plan/redeem': return await planRedeem(req);
         case 'POST /v1/interest': return await interest(req);
         case 'DELETE /v1/account': return await deleteAccount(req);

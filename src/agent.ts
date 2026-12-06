@@ -5,6 +5,7 @@ import { wrapAttachment, type Attachment, type Recording } from './attach';
 import { flattenContents, historyToContents, type Turn } from './contents';
 import { detectLanguage, languageHint } from './lang';
 import { memoryNote, recordAnswer } from './memory';
+import { personaNote } from './persona';
 import { NO_TOKENS, type Tokens } from './pricing';
 import type { Transport } from './transport';
 import { API_ROOT, DAILY_QUOTA_MS, GeminiError, ModelManager, modelLabel, parseQuota } from './models';
@@ -308,7 +309,8 @@ export class FinancialAgent {
     this.contents = historyToContents(this.history);
     const hint = languageHint(asked); // si el usuario escribe en inglés, se le recuerda al modelo en cada turno (el historial guarda solo la pregunta)
     const recall = memoryNote(asked, this.history.map((h) => h.q), Date.now(), detectLanguage(asked) === 'en' ? 'en' : 'es');   // lo ya explicado en otros chats (no se guarda en el historial)
-    this.contents.push(userMsg(question + hint + recall));
+    const who = personaNote(detectLanguage(asked) === 'en' ? 'en' : 'es');   // el nombre de la persona (si tiene cuenta con perfil): tampoco se guarda en el historial
+    this.contents.push(userMsg(question + hint + recall + who));
     const calls: ToolCallRecord[] = [];
     try {
       let { answer, truncated } = await this.run(calls, hooks);

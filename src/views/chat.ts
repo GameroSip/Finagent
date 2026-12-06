@@ -14,6 +14,7 @@ import type { Ctx, TabId, View } from '../ctx';
 import { mountParticles } from '../ui/particles';
 import { decorateFigures } from '../ui/figures';
 import { revealText } from '../ui/reveal';
+import { firstName } from '../persona';
 import { renderMarkdown } from '../markdown';
 import { modelLabel } from '../models';
 import { getSettings, subscribe } from '../store';
@@ -182,7 +183,7 @@ export function createChatView(ctx: Ctx): ChatView {
     destroyRiches();
     scroll.innerHTML = '';
     const e = h('div', { class: 'chat-empty' });
-    e.innerHTML = `<div class="ce-eyebrow">FinAgent</div>
+    e.innerHTML = `<div class="ce-eyebrow" data-notrans>${firstName() ? esc(t('Hola, {name}', { name: firstName() })) : 'FinAgent'}</div>
       <h2>¿Qué querés saber<br>del mercado?</h2>
       <p class="ce-sub">Pregunto a los datos reales, verifico cada cifra y te muestro de dónde salió.</p>
       ${isServerMode() ? planBannerHtml() : ''}

@@ -10,6 +10,11 @@ import brain from 'lucide-static/icons/brain.svg?raw';
 import serverCog from 'lucide-static/icons/server-cog.svg?raw';
 import logOut from 'lucide-static/icons/log-out.svg?raw';
 import listChecks from 'lucide-static/icons/list-checks.svg?raw';
+import eye from 'lucide-static/icons/eye.svg?raw';
+import eyeOff from 'lucide-static/icons/eye-off.svg?raw';
+import atSign from 'lucide-static/icons/at-sign.svg?raw';
+import userPen from 'lucide-static/icons/user-pen.svg?raw';
+import mail from 'lucide-static/icons/mail.svg?raw';
 import activity from 'lucide-static/icons/activity.svg?raw';
 import arrowDown from 'lucide-static/icons/arrow-down.svg?raw';
 import arrowUp from 'lucide-static/icons/arrow-up.svg?raw';
@@ -78,7 +83,7 @@ import bell from 'lucide-static/icons/bell.svg?raw';
 import bellRing from 'lucide-static/icons/bell-ring.svg?raw';
 import moonStar from 'lucide-static/icons/moon-star.svg?raw';
 
-const ICONS = { circleUser, palette, flask, lifeBuoy, gift, partyPopper, ticket, brain, serverCog, logOut, listChecks, bell, bellRing, moonStar, activity, arrowDown, arrowUp, arrowUpRight, bitcoin, candles, lineChart, check, checkCircle, chevronLeft, clock, dollar,
+const ICONS = { eye, eyeOff, atSign, userPen, mail, circleUser, palette, flask, lifeBuoy, gift, partyPopper, ticket, brain, serverCog, logOut, listChecks, bell, bellRing, moonStar, activity, arrowDown, arrowUp, arrowUpRight, bitcoin, candles, lineChart, check, checkCircle, chevronLeft, clock, dollar,
   externalLink, flame, gauge, globe, house, info, keyRound, landmark, layers, lock, monitor, moon, newspaper, plus, refresh, scale,
   search, send, settings, shield, sparkles, star, sun, trash, trendDown, trendUp, warn, x, zap,
   copy, ellipsis, menu, messageSquare, pencil, rotateCcw, square, squarePen, sliders, crown, gem, badgeCheck, volume2, paperclip, mic, thumbsUp, thumbsDown, flag, calculator, radar, fileText, camera, chevronRight } as const;

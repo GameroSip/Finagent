@@ -60,6 +60,21 @@ El **servidor ya lo soporta y está probado** (verifica la firma del token de Go
 1. En Google Cloud: crear el *OAuth client ID* de tipo Web y el de Android (con el SHA-1 de tu firma) y poner el ID web en `GOOGLE_CLIENT_ID` (`wrangler.toml`; acepta varios separados por coma).
 2. En la app: instalar un plugin nativo de Google Sign-In y registrarlo con `registerGoogleProvider(...)`. No está incluido a propósito: sin un teléfono real y tu proyecto de Google no se puede probar, y un plugin sin probar podría romper la compilación. Mientras tanto el botón se muestra como "Próximamente".
 
+## Cuentas con correo y contraseña (migración 0004)
+
+Registro con correo, usuario, nombre y nacionalidad; inicio de sesión con correo o usuario; verificación del correo y recuperación de la contraseña con un código de 6 dígitos (vence en 15 minutos, 5 intentos). Las cuentas de invitado y de Google siguen funcionando igual; al registrarse, una cuenta de invitado se convierte (conserva plan y uso).
+
+1. **Migración** (una vez): `npx wrangler d1 migrations apply finagent --remote` (aplica `0004_accounts.sql`).
+2. **Secreto de contraseñas** (recomendado): `npx wrangler secret put PASSWORD_PEPPER` con una cadena larga al azar. Si no está, se usa `JWT_SECRET`. **No se cambia una vez que hay cuentas** (las contraseñas guardadas dejarían de servir).
+3. **Correo con Resend** (opcional, pero sin él no hay verificación ni recuperación):
+   - Creá la cuenta en resend.com y una API key con permiso "Sending access": `npx wrangler secret put RESEND_API_KEY`.
+   - `MAIL_FROM` (variable, no secreta): por ejemplo `FinAgent <hola@tudominio.com>`.
+   - **Sin un dominio propio verificado en Resend, solo se puede mandar a la dirección con la que creaste la cuenta de Resend** (remitente `onboarding@resend.dev`). Sirve para probar vos; para la beta hace falta un dominio (registros DNS SPF y DKIM que Resend te indica).
+   - Plan gratis de Resend: 100 correos por día y 3.000 por mes.
+4. Con `RESEND_API_KEY` y `MAIL_FROM`, `/health` informa `mail: true` y la app muestra los pasos de verificación y "¿Olvidaste tu contraseña?".
+
+Contraseñas: PBKDF2-SHA256 con sal propia y la "pimienta" del servidor, 50.000 rondas por defecto (el plan gratis de Workers da 10 ms de procesador por pedido). Con Workers pago se puede subir con `PBKDF2_ITER`; las contraseñas viejas se actualizan solas al iniciar sesión. Cambiar o recuperar la contraseña cierra todas las demás sesiones. Límites: 30 registros y 30 inicios de sesión por IP y hora, bloqueo de la cuenta 1 hora tras 8 contraseñas incorrectas, 3 reenvíos de código por hora.
+
 ## Estadísticas de la beta (opt-in)
 Guía completa, con los criterios para decidir: [`docs/BETA.md`](../docs/BETA.md).
 - **Rutas:** `POST /v1/consent`, `POST /v1/events` (lotes de hasta 40, 90 por hora y usuario), `POST /v1/feedback`, `POST /v1/interest` con `{feature}` (votos), y para el administrador `GET /v1/admin/metrics?days=14` y `GET /v1/admin/events.csv`. Se ven en `/admin`, tarjeta *Beta*.

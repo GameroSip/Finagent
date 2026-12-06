@@ -3,6 +3,7 @@
 // arriba o abajo sin salirse nunca de la pantalla.
 // Se muestra una sola vez (clave finagent_home_tour_v1). No se lanza solo si la URL trae ?skipTour=1 o si el navegador está
 // automatizado (pruebas e2e). startHomeTour({ force: true }) lo repite desde Ajustes.
+import { firstName } from './persona';
 import { t } from './i18n';
 import { esc } from './ui/dom';
 
@@ -133,7 +134,7 @@ export function startHomeTour(opts: { force?: boolean } = {}): Promise<void> {
     const render = () => {
       const s = steps[i], n = steps.length;
       root.querySelector('.tour-prog')!.innerHTML = `<div class="tour-seg">${steps.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('')}</div><span class="tour-count num">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</span>`;
-      root.querySelector('.tour-body')!.innerHTML = `<h2 class="tour-t">${esc(t(s.title))}</h2><p class="tour-p">${esc(t(s.body))}</p>
+      root.querySelector('.tour-body')!.innerHTML = `${i === 0 && firstName() ? `<div class="tour-hello" data-notrans>${esc(t('{name}, te muestro lo principal', { name: firstName() }))}</div>` : ''}<h2 class="tour-t">${esc(t(s.title))}</h2><p class="tour-p">${esc(t(s.body))}</p>
         <div class="tour-what">${esc(t(TOUR_TEXTS.what))}</div><div class="tour-chips">${s.chips.map((c) => `<span>${esc(t(c))}</span>`).join('')}</div>`;
       prevBtn.disabled = i === 0;
       nextBtn.textContent = t(i === n - 1 ? TOUR_TEXTS.start : TOUR_TEXTS.next);

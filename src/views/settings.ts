@@ -6,7 +6,7 @@ import { VERSION } from '../version';
 import { setSound, soundOn } from '../ui/sfx';
 import { openAbout } from './about';
 import { openPlans } from './plans';
-import { fetchMe, formatCode, isCodeShape, isServerMode, normalizeCode, PlanCodeError, planCodeMessage, quotaInfo, redeemPlanCode, googleAvailable, GoogleError, googleMessage, signInWithGoogle, deleteAccount, pingServer } from '../server';
+import { fetchMe, formatCode, isCodeShape, isServerMode, normalizeCode, PlanCodeError, planCodeMessage, quotaInfo, redeemPlanCode, googleAvailable, GoogleError, googleMessage, signInWithGoogle, deleteAccount, pingServer, accountsAvailable, fetchServerFlags, accountProfile, isSignedIn, googleSuggestedName, resendVerification, AccountError, accountMessage, signOut } from '../server';
 import type { Ctx, View } from '../ctx';
 import { fetchFearGreed } from '../data/market';
 import { fetchDolares, fetchRiesgoPais } from '../data/argentina';
@@ -19,6 +19,8 @@ import { $, esc, h, toast } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
 import { logoSvg } from '../ui/logo';
 import { celebrate } from '../ui/celebrate';
+import { openAuth } from './account';
+import { flag } from '../countries';
 import { actionSheet, confirmSheet, openSheet } from '../ui/sheet';
 import { t } from '../i18n';
 import { analyticsOn, setAnalytics, track } from '../analytics';
@@ -36,10 +38,29 @@ export function createSettingsView(ctx: Ctx): View {
   const el = h('div', { class: 'view' });
   const key = () => getSettings().apiKey;
   const quotaText = () => { const q = quotaInfo(); return q.remaining && q.plan ? t('{d} de {l} conversaciones hoy · {m} este mes', { d: q.remaining.day, l: q.plan.dailyLimit, m: q.remaining.month }) : t('Cargando…'); };
+  /** Tarjeta de la cuenta: con perfil muestra nombre, usuario, país y el estado del correo; como invitado, invita a crear cuenta o entrar. */
+  const profileCardHtml = () => {
+    const a = accountProfile(), signed = isSignedIn();
+    if (!signed) return `<div class="set-group"><div class="set-title">${esc(t('Tu cuenta'))}</div><div class="card set-card" style="padding:16px">
+      <div class="acct-card"><span class="acct-av">${icon('circleUser', 26)}</span><div style="flex:1;min-width:0"><div class="acct-name">${esc(t('Invitado'))}</div><div class="acct-handle">${esc(t('Creá tu cuenta para no perder tu plan si cambiás de teléfono.'))}</div></div></div>
+      ${accountsAvailable() ? `<div class="acct-cta"><button class="btn btn-primary" id="s-acc-register">${esc(t('Crear cuenta'))}</button><button class="btn btn-ghost" id="s-acc-login">${esc(t('Iniciar sesión'))}</button></div>` : ''}
+      ${googleAvailable() ? `<button class="btn btn-ghost btn-block" id="s-google" style="margin-top:8px">${esc(t('Continuar con Google'))}</button>` : ''}</div></div>`;
+    const initials = (a?.name ?? a?.username ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    return `<div class="set-group"><div class="set-title">${esc(t('Tu cuenta'))}</div><div class="card set-card" style="padding:16px">
+      <div class="acct-card"><span class="acct-av" data-notrans>${esc(initials)}</span><div style="flex:1;min-width:0">
+        <div class="acct-name" data-notrans>${esc(a?.name ?? t('Sin nombre'))} ${a?.country ? `<span>${flag(a.country)}</span>` : ''}</div>
+        <div class="acct-handle" data-notrans>${a?.username ? `@${esc(a.username)}` : ''}${a?.email ? ` · ${esc(a.email)}` : a?.google ? ' · Google' : ''}</div>
+        ${a?.email ? `<span class="acct-badge ${a.emailVerified ? 'ok' : 'warn'}">${icon(a.emailVerified ? 'check' : 'warn', 12)} ${esc(t(a.emailVerified ? 'Correo verificado' : 'Correo sin verificar'))}</span>` : ''}</div></div></div>
+      <div class="card set-card" style="margin-top:8px">
+        ${!a?.complete ? `<button class="set-row" id="s-acc-complete"><span class="set-ic tone-amber">${icon('userPen', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Completá tu perfil'))}</div><div class="set-sub">${esc(t('Tu nombre y tu usuario, para que FinAgent te trate por tu nombre'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : `<button class="set-row" id="s-acc-edit"><span class="set-ic">${icon('userPen', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Editar perfil'))}</div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`}
+        ${a?.email && !a.emailVerified ? `<button class="set-row" id="s-acc-verify"><span class="set-ic">${icon('mail', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Verificar mi correo'))}</div><div class="set-sub">${esc(t('Hace falta para recuperar la cuenta si olvidás la contraseña'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : ''}
+        ${a?.hasPassword ? `<button class="set-row" id="s-acc-password"><span class="set-ic">${icon('keyRound', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Cambiar contraseña'))}</div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : ''}
+        <button class="set-row" id="s-acc-logout"><span class="set-ic">${icon('logOut', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Cerrar sesión'))}</div><div class="set-sub">${esc(t('Tus chats y tu cartera siguen en este teléfono'))}</div></div></button>
+      </div></div>`;
+  };
   const serverAccountHtml = () => { const q = quotaInfo(), p = q.plan;
-    return `<div class="set-group"><div class="set-title">Tu plan</div><div class="card set-card">
+    return `${profileCardHtml()}<div class="set-group"><div class="set-title">Tu plan</div><div class="card set-card">
         <div class="set-row"><span class="set-ic">${icon('layers', 18)}</span><div style="flex:1"><div class="set-main">${esc(t('Plan {name}', { name: t(p?.label ?? '') }))}</div><div class="set-sub" id="s-quota">${esc(quotaText())}</div></div></div>
-        ${googleAvailable() ? `<button class="set-row" id="s-google"><span class="set-ic">G</span><div style="flex:1;text-align:left"><div class="set-main">Iniciar sesión con Google</div><div class="set-sub">Guardá tu plan aunque cambies de teléfono</div></div></button>` : ''}
         <div class="set-note" id="s-tiernote" ${q.tier === 'free' ? '' : 'hidden'}>${esc(ABOUT.freeTier)}</div>
       </div></div>
       <div class="set-group"><div class="set-title">Planes de pago</div><div class="card set-card">
@@ -76,9 +97,9 @@ export function createSettingsView(ctx: Ctx): View {
     return `
       <div class="page-head"><div><div class="eyebrow">${esc(t('Tu cuenta y la app'))}</div><h1 class="title-xl">${esc(t('Ajustes'))}</h1></div></div>
       <div class="card prof set-hero"><div class="set-hero-logo">${logoSvg(52)}</div>
-        <div style="flex:1;min-width:0"><div style="font-weight:750;font-size:18px">FinAgent</div>
+        <div style="flex:1;min-width:0"><div style="font-weight:750;font-size:18px" data-notrans>${esc(accountProfile()?.name ?? 'FinAgent')}${accountProfile()?.country ? ` ${flag(accountProfile()!.country!)}` : ''}</div>${accountProfile()?.username ? `<div class="muted" style="font-size:13px" data-notrans>@${esc(accountProfile()!.username!)}</div>` : ''}
           <div class="muted" style="font-size:13px">${server ? `${esc(t('Plan {name}', { name: t(q.plan?.label ?? '') }))} · <span id="s-quota-mini">${esc(quotaText())}</span>` : esc(t('todo en tu teléfono'))}</div></div></div>
-      ${group('Tu cuenta', server ? nav('account', 'circleUser', 'brand', t('Plan, inicio de sesión y códigos')) : nav('ai', 'brain', 'brand', `${t('Modelo')}: ${id ? modelLabel(id) : 'Gemini'}`))}
+      ${group('Tu cuenta', server ? nav('account', 'circleUser', 'brand', isSignedIn() ? t('Perfil, plan y códigos') : t('Creá tu cuenta o iniciá sesión')) : nav('ai', 'brain', 'brand', `${t('Modelo')}: ${id ? modelLabel(id) : 'Gemini'}`))}
       ${group('Preferencias', nav('notify', 'bell', 'amber', prefs) + nav('look', 'palette', 'violet', `${themeName} · ${LANGS.find((l) => l.id === getLang())!.native}`))}
       ${group('Privacidad', nav('privacy', 'shield', 'green', t('Tus datos, estadísticas y borrado')))}
       ${group('Más', (server ? nav('beta', 'flask', 'pink', t('Opiniones y funciones que querés')) : '') + nav('diag', 'serverCog', 'slate', t('Verificá que los datos respondan')) + nav('help', 'lifeBuoy', 'blue', t('Recorrido, introducción e información')))}
@@ -128,6 +149,7 @@ export function createSettingsView(ctx: Ctx): View {
       ? `<div class="set-page${dir === 'in' ? ' slide-in' : ''}"><div class="set-bar"><button class="set-back" id="s-back" aria-label="${esc(t('Volver'))}">${icon('chevronLeft', 22)}</button><h1 class="set-bar-t">${esc(t(TITLES[sec]))}</h1></div>${secHtml(sec)}</div>`
       : `<div class="set-page${dir === 'out' ? ' slide-back' : ''}">${mainHtml()}</div>`;
     bind();
+    if (isServerMode() && sec === 'account' && !accountsAvailable()) void fetchServerFlags().then((f) => { if (f.accounts && sec === 'account') render(); });
     if (isServerMode() && (!sec || sec === 'account')) {
       void fetchMe().then(() => {
         const q = quotaInfo(), set = (sel: string, v: string) => { const n = el.querySelector(sel); if (n) n.textContent = v; };
@@ -196,8 +218,19 @@ export function createSettingsView(ctx: Ctx): View {
     el.querySelector<HTMLElement>('#s-wishes')?.addEventListener('click', openWishlist);
     on('#s-about', () => openAbout({ version: VERSION, onReplayIntro: replayIntro }));
     on('#s-intro', replayIntro);
+    const afterAuth = () => { void fetchMe().catch(() => {}).finally(() => render()); render(); };
+    on('#s-acc-register', () => openAuth({ start: 'register', onDone: afterAuth }));
+    on('#s-acc-login', () => openAuth({ start: 'login', onDone: afterAuth }));
+    on('#s-acc-complete', () => openAuth({ start: 'complete', profile: accountProfile(), suggestName: googleSuggestedName(), onDone: afterAuth }));
+    on('#s-acc-edit', () => openAuth({ start: 'edit', profile: accountProfile(), onDone: afterAuth }));
+    on('#s-acc-password', () => openAuth({ start: 'password', profile: accountProfile(), onDone: afterAuth }));
+    on('#s-acc-verify', async () => { try { const m = await resendVerification(); if (m !== 'sent') { toast(t('No pude mandar el correo. Intentá más tarde.')); return; } openAuth({ start: 'verify', onDone: afterAuth }); } catch (e) { toast(e instanceof AccountError ? accountMessage(e) : t('No pude mandar el correo. Intentá más tarde.')); } });
+    on('#s-acc-logout', async () => {
+      if (!(await confirmSheet({ title: t('¿Cerrar sesión?'), text: t('Vas a seguir usando FinAgent como invitado en este teléfono. Para volver a tu cuenta, iniciá sesión.'), confirm: t('Cerrar sesión') }))) return;
+      signOut(); toast(t('Sesión cerrada')); void fetchMe().catch(() => {}).finally(() => render()); render();
+    });
     const googleBtn = el.querySelector<HTMLElement>('#s-google');
-    if (googleBtn) googleBtn.onclick = async () => { try { await signInWithGoogle(); toast(t('Listo: tu cuenta quedó vinculada a Google.')); render(); } catch (e) { toast(e instanceof GoogleError ? googleMessage(e) : t('No pude iniciar sesión con Google. Intentá de nuevo en un momento.')); } };
+    if (googleBtn) googleBtn.onclick = async () => { try { await signInWithGoogle(); toast(t('Listo: tu cuenta quedó vinculada a Google.')); render(); if (!accountProfile()?.complete) openAuth({ start: 'complete', profile: accountProfile(), suggestName: googleSuggestedName(), onDone: afterAuth }); } catch (e) { toast(e instanceof GoogleError ? googleMessage(e) : t('No pude iniciar sesión con Google. Intentá de nuevo en un momento.')); } };
     const plansBtn = el.querySelector<HTMLElement>('#s-plans-open');
     if (plansBtn) plansBtn.onclick = () => void openPlans();
     const codeIn = el.querySelector<HTMLInputElement>('#s-code');

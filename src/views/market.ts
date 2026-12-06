@@ -1,4 +1,6 @@
 // Pantalla "Mercados": panorama del día con datos reales, sin gastar cuota de IA.
+import { firstName } from '../persona';
+import { greeting } from '../ui/format';
 import type { Ctx, View } from '../ctx';
 import { fetchDolares, fetchInflacion, fetchRiesgoPais, withBrecha } from '../data/argentina';
 import { fetchFearGreed, fetchIndices, fetchWorldGroup, type FearGreed, type QuoteCard, type WorldGroup } from '../data/market';
@@ -51,7 +53,7 @@ export function createMarketView(ctx: Ctx): View {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><div class="eyebrow" data-notrans>${esc(today())}</div><h1 class="title-xl">Mercados</h1></div>
+      <div><div class="eyebrow" data-notrans>${firstName() ? `${esc(greeting())}, ${esc(firstName())} · ` : ''}${esc(today())}</div><h1 class="title-xl">Mercados</h1></div>
       <div style="display:flex;gap:8px">
         <button class="icon-btn" id="m-refresh" aria-label="Actualizar">${icon('refresh', 19)}</button>
         <button class="icon-btn" id="m-search" aria-label="Buscar">${icon('search', 19)}</button>

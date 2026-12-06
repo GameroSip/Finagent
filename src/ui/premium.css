@@ -291,3 +291,44 @@
 .set-code { flex: 1; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 17px; letter-spacing: .12em; text-align: center; padding: 12px; border-radius: 14px; border: 1.5px dashed var(--line-2); background: var(--surface-2); color: inherit; text-transform: uppercase; }
 .set-code:focus { outline: none; border-style: solid; border-color: var(--brand); }
 .set-code.ok { border-style: solid; border-color: var(--up, #4CC38A); }
+
+/* ---------- Cuentas: pantallas de registro, ingreso, código y perfil ---------- */
+.sheet.sheet-full { position: fixed; inset: 0; max-height: none; height: 100%; border-radius: 0; padding: 0; overflow-y: auto; animation: none; }
+.auth-flow { min-height: 100%; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 8px) 22px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+.af-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; height: 48px; }
+.af-back { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text); } .af-back:active { background: var(--surface-2); }
+.af-brand { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; color: var(--brand-2); }
+.af-body { width: 100%; max-width: 440px; margin: 0 auto; padding-top: 14px; }
+.af-in { animation: set-in .3s cubic-bezier(.2,.9,.3,1) both; } .lowfx .af-in { animation: none; }
+.af-title { font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 6px; line-height: 1.15; }
+.af-sub { color: var(--muted); font-size: 14.5px; line-height: 1.5; margin: 0 0 20px; }
+.af { display: block; margin-bottom: 14px; }
+.af-l { display: block; font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 0 0 6px 2px; letter-spacing: .01em; }
+.af input, .af select { width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15.5px; transition: border-color .15s; }
+.af input:focus, .af select:focus { outline: none; border-color: var(--brand); }
+.af select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
+.af-at { position: relative; } .af-at span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; } .af-at input { padding-left: 30px; }
+.af-pw { position: relative; } .af-pw input { padding-right: 48px; }
+.af-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.af-hint { display: block; min-height: 16px; font-size: 12px; color: var(--muted); margin: 5px 2px 0; } .af-hint.ok { color: var(--up, #4CC38A); } .af-hint.bad { color: var(--down, #E5484D); }
+.af-meter { display: flex; gap: 4px; margin-top: 8px; } .af-meter i { flex: 1; height: 4px; border-radius: 4px; background: var(--line-2); transition: background .2s; }
+.af-meter[data-s="1"] i:nth-child(1) { background: var(--down, #E5484D); }
+.af-meter[data-s="2"] i:nth-child(-n+2) { background: #E7A93A; }
+.af-meter[data-s="3"] i { background: var(--up, #4CC38A); }
+.af-main { margin-top: 8px; height: 50px; font-size: 16px; }
+.af-forgot { display: block; margin: -4px 0 6px auto; font-size: 13px; }
+.af-switch { text-align: center; color: var(--muted); font-size: 14px; margin-top: 18px; }
+.af-legal { color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; margin-top: 14px; }
+.af-row { display: flex; justify-content: space-between; margin-top: 14px; }
+.af-code { width: 100%; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 30px; letter-spacing: .5em; padding: 16px 0 16px .5em; border-radius: 16px; border: 1.5px solid var(--line-2); background: var(--surface-2); color: var(--text); margin-bottom: 6px; }
+.af-code:focus { outline: none; border-color: var(--brand); } .af-code-sm { font-size: 22px; padding: 12px 0 12px .5em; }
+#af-err { margin: 0 0 14px; }
+
+/* tarjeta de perfil en Ajustes */
+.acct-card { display: flex; align-items: center; gap: 14px; }
+.acct-av { width: 54px; height: 54px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 20px; color: var(--on-brand); background: radial-gradient(circle at 30% 25%, #F6E2AE, var(--brand) 60%, #9C7524); }
+.acct-name { font-weight: 760; font-size: 17px; display: flex; align-items: center; gap: 6px; } .acct-handle { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.acct-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650; padding: 3px 8px; border-radius: 999px; margin-top: 6px; }
+.acct-badge.ok { color: var(--up, #4CC38A); background: rgba(76,195,138,.12); } .acct-badge.warn { color: #E7A93A; background: rgba(231,169,58,.13); }
+.acct-cta { display: flex; gap: 8px; margin-top: 12px; } .acct-cta .btn { flex: 1; }
+.slide-hello, .tour-hello { font-size: 13px; font-weight: 700; color: var(--brand-2); letter-spacing: .02em; margin-bottom: 6px; }

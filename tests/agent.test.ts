@@ -379,11 +379,11 @@ describe('medición de tokens', () => {
   });
 });
 
-describe('identidad de FinAgent en el prompt', () => {
-  it('se presenta como FinAgent, no oculta la tecnología de base y prohíbe afirmar lo que no es cierto', async () => {
+describe('identidad de Fygen en el prompt', () => {
+  it('se presenta como Fygen, no oculta la tecnología de base y prohíbe afirmar lo que no es cierto', async () => {
     const { SYSTEM_PROMPT } = await import('../src/agent');
-    expect(SYSTEM_PROMPT).toMatch(/te llamás FinAgent/);
-    expect(SYSTEM_PROMPT).toMatch(/no lo niegues: decí que FinAgent usa modelos Gemini de Google/);
-    expect(SYSTEM_PROMPT).toMatch(/NUNCA afirmes que FinAgent entrenó su propio modelo, que tiene licencias de datos, que Google o DeepMind lo respaldan/);
+    expect(SYSTEM_PROMPT).toMatch(/te llamás Fygen/);
+    expect(SYSTEM_PROMPT).toMatch(/no lo niegues: decí que Fygen usa modelos Gemini de Google/);
+    expect(SYSTEM_PROMPT).toMatch(/NUNCA afirmes que Fygen entrenó su propio modelo, que tiene licencias de datos, que Google o DeepMind lo respaldan/);
   });
 });

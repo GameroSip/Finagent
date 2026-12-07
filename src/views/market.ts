@@ -1,4 +1,6 @@
 // Pantalla "Mercados": panorama del día con datos reales, sin gastar cuota de IA.
+import { firstName } from '../persona';
+import { greeting } from '../ui/format';
 import type { Ctx, View } from '../ctx';
 import { fetchDolares, fetchInflacion, fetchRiesgoPais, withBrecha } from '../data/argentina';
 import { fetchFearGreed, fetchIndices, fetchWorldGroup, type FearGreed, type QuoteCard, type WorldGroup } from '../data/market';
@@ -12,8 +14,10 @@ import { isServerMode } from '../server';
 import { openPlans } from './plans';
 import { dirClass, fmtDate, fmtNum, fmtPct, fmtPrice, timeAgo } from '../ui/format';
 import { icon } from '../ui/icons';
+import { mountParticles } from '../ui/particles';
 import { sparkSvg } from '../ui/spark';
 import { locale, t } from '../i18n';
+import { createBento } from './home';
 
 const STALE_MS = 2 * 60_000;
 const INVERTED = new Set(['^VIX']); // si el VIX sube, es una mala señal: se pinta al revés
@@ -49,12 +53,13 @@ export function createMarketView(ctx: Ctx): View {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><div class="eyebrow" data-notrans>${esc(today())}</div><h1 class="title-xl">Mercados</h1></div>
+      <div><div class="eyebrow" data-notrans>${firstName() ? `${esc(greeting())}, ${esc(firstName())} · ` : ''}${esc(today())}</div><h1 class="title-xl">Mercados</h1></div>
       <div style="display:flex;gap:8px">
         <button class="icon-btn" id="m-refresh" aria-label="Actualizar">${icon('refresh', 19)}</button>
         <button class="icon-btn" id="m-search" aria-label="Buscar">${icon('search', 19)}</button>
       </div>
     </div>
+    <div id="m-bento"></div>
     <div id="m-upsell"></div>
     <div id="m-hero"></div>
     <div class="section"><div class="section-head"><h2>${icon('activity', 19)} Índices y activos clave</h2></div><div class="qlist" id="m-indices"></div></div>
@@ -72,8 +77,11 @@ export function createMarketView(ctx: Ctx): View {
     <p class="muted" style="font-size:11.5px;text-align:center;margin-top:28px;line-height:1.5">Datos de Yahoo Finance, DolarAPI, ArgentinaDatos, Google News y alternative.me.<br>Pueden tener demora. Información educativa, no es asesoramiento financiero.</p>`;
 
   const q = <T extends HTMLElement>(id: string) => $<T>(`#${id}`, el);
+  const bento = createBento(ctx);
+  q('m-bento').replaceWith(bento.el);
 
   // ------------------------------------------------------------ render por sección
+  let stopHeroFx = () => {};
   function renderHero(list: QuoteCard[]) {
     const sp = list.find((i) => i.symbol === '^GSPC' && i.price !== null) ?? list.find((i) => i.price !== null);
     if (!sp) { q('m-hero').innerHTML = ''; return; }
@@ -83,6 +91,7 @@ export function createMarketView(ctx: Ctx): View {
         <div class="big"><span class="num">${fmtNum(sp.price)}</span><span class="pill ${cls}" style="font-size:15px">${fmtPct(sp.changePct)}</span></div>
         <div style="margin:10px -2px 0;height:56px">${sparkSvg(sp.spark, { w: 340, h: 56, stroke: 1.6 })}</div></div>
       <button class="link-row" id="m-ai"><span>Resumen del día con IA</span>${icon('arrowUpRight', 16)}</button>`;
+    stopHeroFx(); stopHeroFx = mountParticles(q('m-hero'), { count: 26, rgb: (sp.changePct ?? 0) < 0 ? '226,101,90' : '61,180,136' });
     $('#m-ai', el).onclick = () => ctx.askAI(t('Hacé un resumen de cómo está el mercado hoy: índices, qué se mueve más, el contexto de Argentina y la narrativa de los medios. Terminá con 3 puntos a vigilar.'), t('Resumen del día'), 'market');
   }
 
@@ -114,6 +123,7 @@ export function createMarketView(ctx: Ctx): View {
     if (d.rp) rows.push(krow(t('Riesgo país'), `${t('al')} ${fmtDate(d.rp.fecha)}`, `${fmtNum(d.rp.valor, 0)} <small class="muted">pb</small>`));
     const m = d.inf?.mensual, a = d.inf?.interanual;
     if (m || a) rows.push(krow(t('Inflación'), a ? `${fmtNum(a.valor, 1)}% ${t('interanual')}` : (m?.fecha ?? ''), `${m ? fmtNum(m.valor, 1) + '%' : '—'} <small class="muted">${esc(t('mens.'))}</small>`));
+    bento.setDolar(d.dol?.find((x) => x.casa === 'blue')?.venta ?? null);
     box.innerHTML = rows.length ? `<div class="qlist">${rows.join('')}</div>` : errorBox('No se pudieron cargar los datos de Argentina.', 'ar');
     const tm = d.dol?.map((x) => x.fecha).filter(Boolean).sort().pop();
     q('m-ar-time').textContent = tm ? timeAgo(tm) : '';
@@ -188,7 +198,7 @@ export function createMarketView(ctx: Ctx): View {
       return l;
     }, (l) => renderCards('m-world', l), () => { q('m-world').innerHTML = errorBox('No se pudieron cargar estos mercados.', 'world'); }, force, () => g === worldGroup);
   };
-  const loadIndices = (force: boolean) => load('indices', fetchIndicesOk, (l) => { renderHero(l); renderIndices(l); },
+  const loadIndices = (force: boolean) => load('indices', fetchIndicesOk, (l) => { renderHero(l); renderIndices(l); bento.setQuotes(l); },
     () => { q('m-indices').innerHTML = errorBox('No se pudieron cargar los índices.', 'idx'); }, force);
   const loadAr = (force: boolean) => load('argentina', async () => {
     const [dol, rp, inf] = await Promise.all([fetchDolares().then(withBrecha, () => null), fetchRiesgoPais().catch(() => null), fetchInflacion().catch(() => null)]);
@@ -249,5 +259,5 @@ export function createMarketView(ctx: Ctx): View {
   };
   refresh();
   setTimeout(() => void weeklyNudge(), 1500);
-  return { el, onShow: () => { if (Date.now() - lastRefresh > STALE_MS) refresh(); void weeklyNudge(); } };
+  return { el, onShow: () => { bento.refresh(); if (Date.now() - lastRefresh > STALE_MS) refresh(); void weeklyNudge(); } };
 }

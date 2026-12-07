@@ -1,7 +1,7 @@
 import type { ModelManager } from './models';
 import type { Overlay } from './views/asset';
 
-export type TabId = 'market' | 'chat' | 'watch' | 'settings';
+export type TabId = 'market' | 'chat' | 'watch' | 'portfolio' | 'settings';
 
 /** Servicios compartidos entre pantallas. */
 export interface Ctx {
@@ -15,4 +15,4 @@ export interface Ctx {
   go(tab: TabId): void;
   logout(): void;
 }
-export interface View { el: HTMLElement; onShow?(): void }
+export interface View { el: HTMLElement; onShow?(): void; /** Botón atrás de Android: true si la pantalla lo usó (p. ej. volver de una sección de Ajustes). */ back?(): boolean }

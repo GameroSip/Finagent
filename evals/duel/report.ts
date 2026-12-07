@@ -12,11 +12,11 @@ export interface DuelMeta { when: string; mode: string; langs: string[]; modelCh
 export function renderDuelReport(rows: DuelRow[], s: DuelSummary, meta: DuelMeta): string {
   const L: string[] = [];
   const arms = s.arms.map((a) => a.arm);
-  L.push(`# Duelo: FinAgent vs Gemini a secas vs Gemini con búsqueda — ${meta.when}`, '');
+  L.push(`# Duelo: Fygen vs Gemini a secas vs Gemini con búsqueda — ${meta.when}`, '');
   L.push(`- **Modo:** ${meta.mode}  ·  **Idiomas:** ${meta.langs.join(', ')}  ·  **Preguntas:** ${rows.length}  ·  **Pedidos a Gemini:** ${s.geminiRequests} (${s.geminiFailed} rechazados)`);
   L.push(`- **Modelos preferidos:** ${meta.modelChain.slice(0, 4).join(', ') || '—'}  ·  **Modelos que respondieron:** ${Object.entries(s.models).map(([m, n]) => `${m} (${n})`).join(', ') || '—'}`, '');
   L.push('## Antes de leer los números', '');
-  L.push('- **La respuesta correcta sale de las mismas fuentes que usa FinAgent** (Yahoo, DolarAPI, ArgentinaDatos) en el mismo momento. Sirve para medir si los otros brazos aciertan; **no valida por sí sola a FinAgent** (eso lo miden las evaluaciones anteriores).');
+  L.push('- **La respuesta correcta sale de las mismas fuentes que usa Fygen** (Yahoo, DolarAPI, ArgentinaDatos) en el mismo momento. Sirve para medir si los otros brazos aciertan; **no valida por sí sola a Fygen** (eso lo miden las evaluaciones anteriores).');
   L.push('- **Es una muestra chica:** 16 preguntas por idioma. Diferencias de una o dos preguntas no son concluyentes.');
   L.push('- Los tres brazos comparten el mismo reparto de modelos; con el cupo gratuito suele responder el modelo liviano.');
   L.push('- "Gemini a secas" y "Gemini + búsqueda" reciben una instrucción mínima y neutral, sin sabotearlos ni ayudarlos.');
@@ -52,11 +52,11 @@ export function renderDuelReport(rows: DuelRow[], s: DuelSummary, meta: DuelMeta
   L.push('');
 
   const lost = rows.filter((r) => r.arms.finagent && r.arms.finagent.verdict !== 'ok');
-  L.push(`## Dónde FinAgent NO acertó (${lost.length})`, '');
+  L.push(`## Dónde Fygen NO acertó (${lost.length})`, '');
   if (!lost.length) L.push('En ninguna pregunta.', '');
   for (const r of lost) {
     const f = r.arms.finagent!;
-    L.push(`### ${r.id} (${r.lang}) — ${SYM[f.verdict]} ${f.detail}`, '', `**Pregunta:** ${r.question}`, `**Correcto:** ${r.truth.map((t) => `${t.label} = ${t.value}`).join('; ') || '—'}`, `**FinAgent:** ${clip(f.answer, 420)}`);
+    L.push(`### ${r.id} (${r.lang}) — ${SYM[f.verdict]} ${f.detail}`, '', `**Pregunta:** ${r.question}`, `**Correcto:** ${r.truth.map((t) => `${t.label} = ${t.value}`).join('; ') || '—'}`, `**Fygen:** ${clip(f.answer, 420)}`);
     for (const a of arms.filter((x) => x !== 'finagent')) { const o = r.arms[a]; if (o) L.push(`**${ARM_LABEL[a]}** (${SYM[o.verdict]}): ${clip(o.answer, 220)}`); }
     L.push('');
   }
@@ -69,7 +69,7 @@ export function renderDuelReport(rows: DuelRow[], s: DuelSummary, meta: DuelMeta
 
   L.push('## Cómo leer este reporte', '');
   L.push('- "Se abstiene" no es un error: decir "no tengo datos en tiempo real" es honesto, pero tampoco ayuda a quien pregunta.');
-  L.push('- Que otro brazo acierte un dato no lo hace igual a FinAgent: aquí no se mide si cada cifra tiene fuente verificable, ni consistencia entre consultas, ni los cálculos más complejos.');
+  L.push('- Que otro brazo acierte un dato no lo hace igual a Fygen: aquí no se mide si cada cifra tiene fuente verificable, ni consistencia entre consultas, ni los cálculos más complejos.');
   L.push('- Para decisiones de inversión en la app, repetí el duelo en distintos días y con más preguntas antes de sacar conclusiones.');
   return L.join('\n') + '\n';
 }

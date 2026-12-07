@@ -10,13 +10,16 @@ import { esc, h, toast } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { openSheet } from '../ui/sheet';
 
+/** Lo que ya existe en la app no se pone a votar: solo se pide opinión sobre lo que todavía no está. */
+const BUILT: ReadonlyArray<string> = ['cartera', 'calculadora'];
+const VOTABLE = FEATURES.filter((f) => !BUILT.includes(f));
 const read = <T,>(k: string, d: T): T => { try { const v = globalThis.localStorage?.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { globalThis.localStorage?.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
 // ------------------------------------------------------------------ consentimiento de estadísticas
 /** Qué se mide y qué no, en lenguaje simple. Lo usan la pantalla de la introducción y la hoja que se muestra a quienes ya usaban la app. */
 export function consentBody(): string {
-  return `<h1 class="c-h">${esc(t('Ayudanos a mejorar la beta'))}</h1><p class="s-lead">${esc(t('Si querés, FinAgent registra cómo usás la app para saber qué mejorar.'))}</p>
+  return `<h1 class="c-h">${esc(t('Ayudanos a mejorar la beta'))}</h1><p class="s-lead">${esc(t('Si querés, Fygen registra cómo usás la app para saber qué mejorar.'))}</p>
     <div class="c-sub">${esc(t('Qué registramos'))}</div>
     <ul class="c-list"><li>${icon('check', 15)}<span>${esc(t('Qué pantallas y funciones usás, y qué activos abrís.'))}</span></li>
       <li>${icon('check', 15)}<span>${esc(t('Qué herramientas usó el asistente y si la respuesta te sirvió.'))}</span></li>
@@ -59,9 +62,9 @@ export function openWishlist(): void {
   const voted = new Set<string>(read<string[]>('finagent.votes.v1', []));
   const el = h('div', { class: 'plan-sheet' });
   el.innerHTML = `<h3 class="plan-h">${esc(t('Qué te gustaría que sumemos'))}</h3><p class="stress-hint" style="margin:0 0 6px">${esc(t('Todavía no existen. Tu voto nos ayuda a elegir qué construir primero. Algunas pueden requerir permisos o acuerdos que hoy no tenemos.'))}</p>
-    <div class="wish-list">${FEATURES.map((f) => `<div class="wish" data-f="${f}"><div class="wish-t"><b>${esc(t(WISHES[f][0]))}</b><span>${esc(t(WISHES[f][1]))}</span></div><button class="btn btn-sm ${voted.has(f) ? 'btn-ghost' : 'btn-primary'}" ${voted.has(f) ? 'disabled' : ''}>${esc(voted.has(f) ? t(VOTE_LABELS.voted) : t(VOTE_LABELS.vote))}</button></div>`).join('')}</div>`;
+    <div class="wish-list">${VOTABLE.map((f) => `<div class="wish" data-f="${f}"><div class="wish-t"><b>${esc(t(WISHES[f][0]))}</b><span>${esc(t(WISHES[f][1]))}</span></div><button class="btn btn-sm ${voted.has(f) ? 'btn-ghost' : 'btn-primary'}" ${voted.has(f) ? 'disabled' : ''}>${esc(voted.has(f) ? t(VOTE_LABELS.voted) : t(VOTE_LABELS.vote))}</button></div>`).join('')}</div>`;
   openSheet(el);
-  for (const f of FEATURES) track('fakedoor', { feature: f, action: 'view' });
+  for (const f of VOTABLE) track('fakedoor', { feature: f, action: 'view' });
   el.querySelectorAll<HTMLElement>('.wish').forEach((row) => {
     const f = row.dataset.f as (typeof FEATURES)[number], b = row.querySelector('button')!;
     b.onclick = async () => {
@@ -78,14 +81,14 @@ export function noteOpenDay(): void {
   const today = new Date().toISOString().slice(0, 10), days = read<string[]>(DAYS, []);
   if (!days.includes(today)) write(DAYS, [...days, today].slice(-60));
 }
-/** Pregunta "¿recomendarías FinAgent?" cuando la persona ya lo usó en 3 días distintos. Si dice "ahora no", vuelve a preguntar a los 14 días (máximo 3 veces). */
+/** Pregunta "¿recomendarías Fygen?" cuando la persona ya lo usó en 3 días distintos. Si dice "ahora no", vuelve a preguntar a los 14 días (máximo 3 veces). */
 export function maybeAskNps(now = Date.now()): boolean {
   if (!isServerMode()) return false;
   const st = read<{ n: number; at: number; done?: boolean }>(NPS, { n: 0, at: 0 });
   if (st.done || read<string[]>(DAYS, []).length < 3 || st.n >= 3 || (st.n > 0 && now - st.at < 14 * DAY_MS)) return false;
   write(NPS, { ...st, n: st.n + 1, at: now });
   const el = h('div', { class: 'plan-sheet' });
-  el.innerHTML = `<h3 class="plan-h">${esc(t('¿Qué tan probable es que recomiendes FinAgent a un amigo?'))}</h3>
+  el.innerHTML = `<h3 class="plan-h">${esc(t('¿Qué tan probable es que recomiendes Fygen a un amigo?'))}</h3>
     <div class="nps-grid">${Array.from({ length: 11 }, (_, i) => `<button class="chip" data-s="${i}">${i}</button>`).join('')}</div>
     <div class="nps-ends"><span>${esc(t('Nada probable'))}</span><span>${esc(t('Muy probable'))}</span></div>
     <textarea id="nps-text" class="plan-ta" maxlength="1000" rows="3" placeholder="${esc(t('Si querés, contanos por qué'))}" style="margin-top:12px;min-height:80px"></textarea>

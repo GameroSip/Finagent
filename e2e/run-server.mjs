@@ -3,6 +3,7 @@
 //   cd e2e && node run-server.mjs ../dist-server ../e2e-shots
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, say, server, shot, sleep, tab, waitAnswer } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 M.resetApi();
 const text = (p, sel) => p.$eval(sel, (e) => e.textContent).catch(() => '');
@@ -28,10 +29,10 @@ await shot(p, 'S2-chat-vacio');
 await p.click('#c-plan [data-plans]'); await p.waitForSelector('.plans-sheet .plan-card', { timeout: 6000 }); await sleep(500);
 const cards = await p.$$eval('.plan-card', (c) => c.map((x) => ({ n: x.querySelector('.plan-name').textContent, m: x.querySelector('.plan-mult b').textContent, t: x.textContent })));
 const sheetTxt = await text(p, '.plans-sheet');
-check('"Ver planes" abre la pantalla de planes (Plus y Pro)', /Llevá FinAgent al siguiente nivel/.test(sheetTxt) && cards.map((c) => c.n).join() === 'Plus,Pro', JSON.stringify(cards.map((c) => c.n)));
+check('"Ver planes" abre la pantalla de planes (Plus y Pro)', /Llevá Fygen al siguiente nivel/.test(sheetTxt) && cards.map((c) => c.n).join() === 'Plus,Pro', JSON.stringify(cards.map((c) => c.n)));
 check('el multiplicador sale de los límites reales: Plus 3x (10 contra 3) y Pro 10x (30 contra 3)', cards[0].m === '3x' && cards[1].m === '10x', JSON.stringify(cards.map((c) => c.m)));
 check('las tarjetas muestran lo que incluyen HOY (cupo de conversaciones) y NO anuncian análisis profundo, niveles ni nombres de modelo', /10 conversaciones con la IA por día/.test(cards[0].t) && /30 conversaciones con la IA por día/.test(cards[1].t) && !/profundo|nivel|modelo|Gemini|Flash|Rápido|Avanzado/i.test(cards[0].t + cards[1].t), cards[0].t.slice(0, 200));
-check('lo que todavía no existe va aparte, marcado "Próximamente (todavía no existen)": Plus con 3 funciones planeadas y Pro con 5, y no se mezcla con lo incluido', /Próximamente \(todavía no existen\)/.test(cards[0].t) && /Mi cartera/.test(cards[0].t) && /Calculadora de escenarios/.test(cards[0].t) && /Informe de un activo en PDF/.test(cards[1].t) && !/Informe de un activo en PDF/.test(cards[0].t) && (await p.$$('.plan-card')).length === 2 && (await p.$$eval('.plan-card', (cs) => cs.map((c) => c.querySelectorAll('.plan-soon li').length))).join() === '3,5' && /Sin recordatorios de planes/.test(cards[0].t));
+check('lo que todavía no existe va aparte, marcado "Próximamente (todavía no existen)": Plus con 1 función planeada y Pro con 2, y no se mezcla con lo incluido; cartera, calculadora y PDF ya no figuran como futuro', /Próximamente \(todavía no existen\)/.test(cards[0].t) && /Resumen semanal/.test(cards[0].t) && !/Mi cartera|Calculadora de escenarios|Informe de un activo en PDF/.test(cards[0].t + cards[1].t) && /Acceso anticipado/.test(cards[1].t) && (await p.$$('.plan-card')).length === 2 && (await p.$$eval('.plan-card', (cs) => cs.map((c) => c.querySelectorAll('.plan-soon li').length))).join() === '1,2' && /Sin recordatorios de planes/.test(cards[0].t));
 check('destaca lo que sigue gratis y compara los planes', /Gratis para siempre/.test(sheetTxt) && /Fibonacci/.test(sheetTxt) && (await p.$('.plans-cmp')) !== null);
 check('aclara con honestidad que todavía no se puede contratar ni tiene precio', /Todavía no se puede contratar ni tiene precio definido/.test(sheetTxt) && /Avisame cuando esté disponible/.test(sheetTxt));
 await shot(p, 'S2b-planes');
@@ -59,7 +60,7 @@ check('quedan igual 2 conversaciones', /te quedan 2 conversaciones hoy/.test(awa
 M.apiState.capacity = 'day';
 await say(p, 'hola'); await waitErr(p, 2);
 e = await lastErr(p);
-check('sin capacidad del día: lo explica y menciona que los planes de pago tendrán capacidad reservada', /Hoy se agotó la capacidad gratuita de FinAgent/.test(e) && /capacidad reservada/.test(e), e.slice(0, 200));
+check('sin capacidad del día: lo explica y menciona que los planes de pago tendrán capacidad reservada', /Hoy se agotó la capacidad gratuita de Fygen/.test(e) && /capacidad reservada/.test(e), e.slice(0, 200));
 await shot(p, 'S4-capacidad');
 M.apiState.capacity = null;
 
@@ -84,10 +85,10 @@ await p.click('.err-bubble [data-go="market"]'); await sleep(500);
 check('"Ver mercados" lleva a Mercados', (await activeTab(p)) === 'market', String(await activeTab(p)));
 
 // 6) Ajustes: plan, modelo fijo y planes de pago con "Avisame"
-await tab(p, 'settings'); await sleep(1200);
+await tab(p, 'settings'); await sleep(1200); await secGo(p, 'account'); await sleep(600);
 let st = await p.evaluate(() => document.body.innerText);
-check('Ajustes muestra el plan y las conversaciones, sin niveles ni nombres de modelo', /Plan Gratis/.test(st) && /0 de 3 conversaciones hoy/.test(st) && !/Nivel de IA|FinAgent AI (Rápido|Avanzado)|Gemini 3/.test((st.match(/Tu plan[^]{0,260}/) ?? [''])[0]), st.match(/Tu plan[^]{0,200}/)?.[0]);
-check('muestra el aviso del nivel gratuito de Gemini', /Por ahora FinAgent usa el nivel gratuito de Gemini/.test(st));
+check('Ajustes muestra el plan y las conversaciones, sin niveles ni nombres de modelo', /Plan Gratis/.test(st) && /0 de 3 conversaciones hoy/.test(st) && !/Nivel de IA|Fygen AI (Rápido|Avanzado)|Gemini 3/.test((st.match(/Tu plan[^]{0,260}/) ?? [''])[0]), st.match(/Tu plan[^]{0,200}/)?.[0]);
+check('muestra el aviso del nivel gratuito de Gemini', /Por ahora Fygen usa el nivel gratuito de Gemini/.test(st));
 check('Ajustes invita a ver los planes (Plus y Pro, próximamente)', /Plus y Pro\s*Próximamente/.test(st) && (await p.$('#s-plans-open')) !== null, st.match(/Planes de pago[^]{0,200}/)?.[0]);
 check('NO hay ninguna clave de Gemini en Ajustes', (await p.$('#s-key')) === null && !/Clave de Gemini/.test(st));
 await shot(p, 'S6-ajustes-plan');
@@ -96,7 +97,7 @@ check('desde Ajustes también se abre la pantalla de planes, y recuerda que ya t
 await p.evaluate(() => document.querySelector('.sheet-back').click()); await sleep(450);
 
 // 7) un código de plan (para testers) desbloquea un plan más potente
-await p.type('#s-code', 'fatest2222'); await p.click('#s-redeem'); await sleep(1500);
+await p.type('#s-code', 'fatest2222'); await p.click('#s-redeem'); await p.waitForSelector('.celebrate.on', { timeout: 6000 }); await sleep(600); await p.click('.cel-ok'); await sleep(1200);
 st = await p.evaluate(() => document.body.innerText);
 check('el código desbloquea el plan Plus (10 conversaciones por día)', /Plan Plus/.test(st) && /de 10 conversaciones hoy/.test(st), st.match(/Tu plan[^]{0,160}/)?.[0]);
 await tab(p, 'chat'); await sleep(500);
@@ -120,7 +121,7 @@ M.apiState.tokens.clear(); M.apiState.banned = true;
 const errs = await p.$$eval('.err-bubble', (x) => x.length);
 await say(p, 'hola'); await waitErr(p, errs + 1);
 e = await lastErr(p);
-check('si desactivan el acceso, lo dice claramente', /Tu acceso a FinAgent fue desactivado/.test(e), e.slice(0, 120));
+check('si desactivan el acceso, lo dice claramente', /Tu acceso a Fygen fue desactivado/.test(e), e.slice(0, 120));
 await p.close();
 
 // 12) recordatorio semanal en Mercados: solo plan gratis, solo si ya usó la app, y una sola vez
@@ -138,8 +139,8 @@ check('quien ya tiene un plan de pago NO recibe recordatorios', (await w.$('.ups
 await w.close();
 
 // 11) lo más importante: en TODA la sesión la app nunca habló con Google ni usó una clave
-check('la app jamás llamó a Gemini directamente (todo pasó por el servidor de FinAgent)', !log.requests.some((r) => r.includes('generativelanguage.googleapis.com')), log.requests.filter((r) => r.includes('googleapis')).join(' | '));
-check('usó el servidor de FinAgent', log.requests.some((r) => r.includes('api.finagent.test/v1/generate')));
+check('la app jamás llamó a Gemini directamente (todo pasó por el servidor de Fygen)', !log.requests.some((r) => r.includes('generativelanguage.googleapis.com')), log.requests.filter((r) => r.includes('googleapis')).join(' | '));
+check('usó el servidor de Fygen', log.requests.some((r) => r.includes('api.finagent.test/v1/generate')));
 
 const bad = checks.filter((c) => !c.ok);
 console.log(`\nRESULTADO (modo servidor): ${checks.length - bad.length}/${checks.length} verificaciones OK`);

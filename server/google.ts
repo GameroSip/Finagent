@@ -18,12 +18,12 @@ export const googleJwks: JwksFetcher = async () => {
   return keys;
 };
 
-export interface GoogleIdentity { sub: string }
+export interface GoogleIdentity { sub: string; email?: string; emailVerified?: boolean; name?: string }
 export async function verifyGoogleIdToken(token: string, o: { audiences: string[]; nowSec: number; jwks: JwksFetcher }): Promise<GoogleIdentity | null> {
   try {
     const [h, p, s] = token.split('.');
     if (!h || !p || !s) return null;
-    const head = json<{ alg?: string; kid?: string }>(h), pay = json<{ iss?: string; aud?: string; exp?: number; iat?: number; sub?: string }>(p);
+    const head = json<{ alg?: string; kid?: string }>(h), pay = json<{ iss?: string; aud?: string; exp?: number; iat?: number; sub?: string; email?: string; email_verified?: boolean | string; name?: string }>(p);
     if (head.alg !== 'RS256' || !head.kid) return null;                                              // jamás "none" ni otros algoritmos
     if (pay.iss !== 'https://accounts.google.com' && pay.iss !== 'accounts.google.com') return null;
     if (!pay.aud || !o.audiences.includes(pay.aud)) return null;                                      // tiene que ser para ESTA app
@@ -34,6 +34,6 @@ export async function verifyGoogleIdToken(token: string, o: { audiences: string[
     if (!key || key.kty !== 'RSA') return null;
     const pub = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: key.n, e: key.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, b64u(s), new TextEncoder().encode(`${h}.${p}`));
-    return ok ? { sub: pay.sub } : null;
+    return ok ? { sub: pay.sub, email: typeof pay.email === 'string' ? pay.email.toLowerCase() : undefined, emailVerified: pay.email_verified === true || pay.email_verified === 'true', name: typeof pay.name === 'string' ? pay.name.slice(0, 60) : undefined } : null;
   } catch { return null; }
 }

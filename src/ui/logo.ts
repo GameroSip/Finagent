@@ -1,4 +1,4 @@
-/** Isotipo de FinAgent: una "F" cuyos brazos terminan en diagonal, como un despegue. Una sola figura geométrica (se extruye tal cual en el logo 3D). */
+/** Isotipo de Fygen: una "F" cuyos brazos terminan en diagonal, como un despegue. Una sola figura geométrica (se extruye tal cual en el logo 3D). */
 export const MARK_PATH = 'M0 100H22V56H56L66.8 38H22V22H72L85.2 0H0Z';          // 85,2 × 100 unidades (el eje Y baja, como en SVG)
 export const MARK_POINTS: Array<[number, number]> = [[0, 100], [22, 100], [22, 56], [56, 56], [66.8, 38], [22, 38], [22, 22], [72, 22], [85.2, 0], [0, 0]];
 export const BRASS = '#D6B26A';

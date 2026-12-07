@@ -11,7 +11,7 @@ import { ADMIN, makeServer } from './helpers/make-server';
 
 type Srv = Awaited<ReturnType<typeof makeServer>>;
 
-/** La app habla con "https://api.test" y ese pedido lo atiende el servidor real de FinAgent (en memoria); el resto, los datos congelados. */
+/** La app habla con "https://api.test" y ese pedido lo atiende el servidor real de Fygen (en memoria); el resto, los datos congelados. */
 function bridge(s: Srv, opts: { down?: boolean } = {}) {
   setHttp(async (req: HttpRequest) => {
     const u = new URL(req.url);
@@ -115,7 +115,7 @@ describe('capacidad: explica qué pasó en vez de "Mucha demanda, reintentando�
     const err = await newAgent().ask(ASK).catch((e) => e);
     expect(err).toMatchObject({ kind: 'capacity', scope: 'day' });
     const m = busyMessage(err);
-    expect(m).toContain('Hoy se agotó la capacidad gratuita de FinAgent');
+    expect(m).toContain('Hoy se agotó la capacidad gratuita de Fygen');
     expect(m).toContain('no se descontó');
     expect(m).toContain('capacidad reservada');
   });
@@ -136,7 +136,7 @@ describe('capacidad: explica qué pasó en vez de "Mucha demanda, reintentando�
     await settle();
     expect(quotaInfo().remaining?.day).toBe(3);
     expect((await fetchMe()).remaining?.day).toBe(3);
-  });
+  }, 30_000);   // la app espera la pausa corta que indica el servidor y reintenta una vez antes de mostrar el error
   it('si la IA inventa una cifra, nunca se muestra (el verificador sigue en el teléfono)', async () => {
     let n = 0;
     const s = await makeServer({ gemini: async () => ({ status: 200, text: JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: n++ < 2 ? 'Apple rinde 24.572% anual.' : 'No tengo ese dato.' }] } }] }) }) });
@@ -243,6 +243,15 @@ describe('inicio de sesión con Google desde la app', () => {
     registerGoogleProvider(async () => { throw new Error('usuario canceló'); });
     const c = await signInWithGoogle().catch((e) => e);
     expect(c).toBeInstanceOf(GoogleError); expect(c.code).toBe('cancelled'); expect(googleMessage(c)).toContain('Cancelaste');
+    registerGoogleProvider(async () => { throw Object.assign(new Error('Google Sign-In cancelled by user'), { code: 'USER_CANCELLED' }); });
+    expect((await signInWithGoogle().catch((e) => e)).code).toBe('cancelled');
+    registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [16] Account reauth failed.'); });   // antes se mostraba como "cancelaste"
+    const real = await signInWithGoogle().catch((e) => e);
+    expect(real.code).toBe('provider'); expect(googleMessage(real)).toContain('ID web'); expect(googleMessage(real)).not.toContain('Cancelaste');
+    registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [16] Account reauth failed. ‹web 674444229037-tk1…hie.apps.googleusercontent.com›'); });   // el ID con el que se compiló viaja en el mensaje
+    expect(googleMessage(await signInWithGoogle().catch((e) => e))).toContain('‹web 674444229037-tk1');
+    registerGoogleProvider(async () => { throw new Error('Google Sign-In failed: [28444] Developer console is not set up correctly'); });
+    expect(googleMessage(await signInWithGoogle().catch((e) => e))).toContain('SHA-1');
     registerGoogleProvider(async () => k.token('otra-app'));
     const bad = await signInWithGoogle().catch((e) => e);
     expect(bad.code).toBe('token'); expect(googleMessage(bad)).toContain('no pudo verificar');

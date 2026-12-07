@@ -1,4 +1,4 @@
-// Niveles de IA de FinAgent según la familia del modelo de Google. Módulo PURO (sin interfaz ni traducciones): lo usan la app, el servidor y las pruebas.
+// Niveles de IA de Fygen según la familia del modelo de Google. Módulo PURO (sin interfaz ni traducciones): lo usan la app, el servidor y las pruebas.
 export type Tier = 'rapido' | 'avanzado' | 'profundo';
 export const TIER_RANK: Record<Tier, number> = { rapido: 0, avanzado: 1, profundo: 2 };
 

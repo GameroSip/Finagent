@@ -54,12 +54,20 @@ jobs:
         run: npx vitest run
 
       - name: Compilar la web (versión con servidor)
-        run: npm run build
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then export VITE_FCM=1; fi
+          npm run build
 
       - name: Generar proyecto Android
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}   # opcional: con él, el APK recibe los avisos push del servidor (ver server/README.md)
         run: |
+          bash scripts/android-patch.sh prepare
           npx cap add android
           npx cap sync android
+          bash scripts/android-patch.sh patch   # permisos (micrófono, notificaciones), ícono de notificación y Firebase
 
       - name: Ícono y pantalla de inicio
         run: npx capacitor-assets generate --android --assetPath assets

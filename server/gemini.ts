@@ -1,6 +1,7 @@
-// Enrutador de modelos del servidor: llama a Gemini con la clave del negocio, aplica el prompt y las herramientas de FinAgent,
+// Enrutador de modelos del servidor: llama a Gemini con la clave del negocio, aplica el prompt y las herramientas de Fygen,
 // y respeta el modelo FIJO de cada plan (el gratis usa solo el suyo; los de pago pueden tener un respaldo).
 // Distingue "sin capacidad" (el cupo de Gemini se agotó: no es un error, es un límite) de una falla real, para poder explicárselo al usuario.
+import { TASKS, type Task } from '../src/tasks';
 import { flattenContents } from '../src/contents';
 import { modelFor, type Plan, type Thinking } from '../src/plans';
 import { SYSTEM_PROMPT } from '../src/prompt';
@@ -18,6 +19,7 @@ export interface RouteInput {
   note?: string;            // contexto real de la cuenta para el modelo (plan, modelo, límites)
   thinking?: Thinking;      // nivel de razonamiento que pide el plan (para el análisis profundo, el del análisis profundo)
   deep?: boolean;           // análisis profundo: se acepta esperar más
+  task?: Task;              // tarea suelta (voz, archivo, cartera): instrucción propia, sin herramientas
 }
 export type RouteResult =
   | { ok: true; model: string; data: any; switched: boolean }
@@ -27,7 +29,8 @@ export type RouteResult =
 const clamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, lo), hi);
 
 /** El prompt y las herramientas los pone el SERVIDOR: el cliente solo manda la conversación (así la app no sirve de proxy genérico). */
-export function buildBody(contents: unknown[], withTools: boolean, note?: string, thinking?: Thinking): Record<string, unknown> {
+export function buildBody(contents: unknown[], withTools: boolean, note?: string, thinking?: Thinking, task?: Task): Record<string, unknown> {
+  if (task) return { systemInstruction: { parts: [{ text: TASKS[task].system }] }, contents, generationConfig: TASKS[task].config };
   return {
     systemInstruction: { parts: [{ text: note ? `${SYSTEM_PROMPT}\n\nCONTEXTO DE LA CUENTA (dato real; usalo solo si preguntan por su plan, su modelo o sus límites): ${note}` : SYSTEM_PROMPT }] },
     contents,
@@ -70,7 +73,7 @@ export class ModelRouter {
       if (cd && cd.until > this.now()) { note(cd.scope, cd.until - this.now()); continue; }
       const switched = !!i.pinned && model !== i.pinned;
       let thinking = this.noThinking.has(model) ? undefined : thinkingFor(model, i.thinking);
-      const mk = (th?: Thinking) => buildBody(switched ? flattenContents(i.contents as any[]) : i.contents, i.withTools, i.note, th);
+      const mk = (th?: Thinking) => buildBody(switched ? flattenContents(i.contents as any[]) : i.contents, i.withTools, i.note, th, i.task);
       let body = mk(thinking);
       const isLast = !order.slice(idx + 1).some((m) => !((this.cooldown.get(m)?.until ?? 0) > this.now()));
       const timeoutMs = isLast ? ATTEMPT_TIMEOUT_MS.last : i.deep ? ATTEMPT_TIMEOUT_MS.deep : ATTEMPT_TIMEOUT_MS.fast;
@@ -83,8 +86,8 @@ export class ModelRouter {
           try { return { ok: true, model, data: JSON.parse(res.text), switched }; }
           catch { return { ok: false, status: 502, error: 'upstream', detail: 'respuesta ilegible de Gemini' }; }
         }
-        if (timedOut) { // se pasó de tiempo: NO se reintenta el mismo modelo (esperaría otro tanto); se lo aparta un rato y se pasa al siguiente
-          this.cooldown.set(model, { until: this.now() + TIMEOUT_COOLDOWN_MS, scope: 'other' }); note('other', TIMEOUT_COOLDOWN_MS);
+        if (timedOut) { // se pasó de tiempo: NO se reintenta el mismo modelo (esperaría otro tanto); se lo aparta un rato y se pasa al siguiente (si es el último, no se lo aparta)
+          if (!isLast) this.cooldown.set(model, { until: this.now() + TIMEOUT_COOLDOWN_MS, scope: 'other' }); note('other', isLast ? 5_000 : TIMEOUT_COOLDOWN_MS);
           break;
         }
         if (res.status === 429) { // cupo: se aparta el modelo lo que Gemini diga (o 60 s; si es cupo diario, hasta que vuelva)
@@ -103,7 +106,10 @@ export class ModelRouter {
         }
         if (res.status === 400) return { ok: false, status: 502, error: 'upstream', detail: res.text.slice(0, 200) }; // pedido inválido: otro modelo tampoco lo resolvería
         if (attempt === 0) { await this.sleep(400); continue; } // 500/503/red: un reintento corto
-        this.cooldown.set(model, { until: this.now() + 20_000, scope: 'other' }); note('other', 20_000);
+        // Se aparta el modelo un rato solo si hay otro al que pasar: si es el último disponible, apartarlo haría fallar al instante
+        // los pedidos siguientes aunque Google ya se haya recuperado (el próximo pedido lo vuelve a intentar).
+        if (!isLast) this.cooldown.set(model, { until: this.now() + 20_000, scope: 'other' });
+        note('other', isLast ? 5_000 : 20_000);
       }
     }
     const retryAfterSec = Number.isFinite(wait) ? Math.ceil(wait / 1000) : 30;

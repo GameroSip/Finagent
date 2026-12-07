@@ -1,8 +1,12 @@
 // Agente: Gemini decide qué herramientas llamar; el código las ejecuta; un verificador revisa las cifras.
 // Modelo y límites son AUTOMÁTICOS: no hay nada que configurar.
+import { t } from './i18n';
 import { http } from './http';
+import { wrapAttachment, type Attachment, type Recording } from './attach';
 import { flattenContents, historyToContents, type Turn } from './contents';
-import { languageHint } from './lang';
+import { detectLanguage, languageHint } from './lang';
+import { memoryNote, recordAnswer } from './memory';
+import { personaNote } from './persona';
 import { NO_TOKENS, type Tokens } from './pricing';
 import type { Transport } from './transport';
 import { API_ROOT, DAILY_QUOTA_MS, GeminiError, ModelManager, modelLabel, parseQuota } from './models';
@@ -17,6 +21,8 @@ const MAX_KNOWN_NUMBERS = 3000; // cifras de herramientas que se recuerdan por c
 
 export { SYSTEM_PROMPT } from './prompt';
 import { SYSTEM_PROMPT } from './prompt';
+import { TASKS, type Task } from './tasks';
+import { emitAgentActivity } from './agentActivity';
 
 export interface ToolCallRecord { name: string; args: Record<string, any>; result: ToolResult; ui?: any }
 /** Métricas de una respuesta (para evaluar al modelo; la app no las muestra). */
@@ -30,6 +36,8 @@ export interface AskStats {
   rewritten: boolean;          // hizo falta la reescritura sin herramientas
 }
 export interface AgentResult {
+  /** Si la consulta llevaba un archivo: lo que se leyó de él (para guardarlo en el chat y poder regenerar). */
+  attachment?: { name: string; text: string };
   answer: string;
   toolCalls: ToolCallRecord[];
   verification: Verification;
@@ -55,6 +63,8 @@ export class AbortedError extends Error {
 }
 
 
+export const TRANSCRIBE_PROMPT = 'Transcribí este audio en el idioma en que está hablado (lo más probable es español rioplatense). Es una persona dictándole una consulta a una app: puede haber pausas, dudas, muletillas ("eh", "mmm", "este"), repeticiones, voz baja o ruido de fondo. Ignorá las muletillas y los silencios, pero conservá TODAS las palabras con contenido, sin resumir ni recortar nada. Transcribí aunque el audio sea muy corto (una o dos palabras). Usá puntuación normal, escribí los nombres de empresas y activos como se escriben (Apple, GGAL, Bitcoin, S&P 500, MercadoLibre) y las cifras con dígitos. No respondas lo que dice la persona ni agregues comentarios ni comillas. Solo si no hay ninguna voz humana en el audio, respondé exactamente SIN_VOZ.';
+export const READ_FILE_PROMPT = 'Transcribí de forma fiel y completa el texto y las cifras que se ven en este archivo, en texto plano (las tablas, una fila por línea con las columnas separadas por " | "). No resumas, no interpretes, no agregues datos ni consejos. Lo que no se lea, escribilo como [ilegible]. Máximo 5000 caracteres.';
 const userMsg = (text: string) => ({ role: 'user', parts: [{ text }] });
 const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
@@ -67,6 +77,8 @@ export class FinancialAgent {
   priorNumbers: number[] = [];
   private aborted = false;
   private modelCalls = 0;
+  /** Una transcripción de voz ya descontó una consulta: la pregunta que sigue la usa en lugar de descontar otra. */
+  private pending: { turn: string; at: number } | null = null;
   private turn: string | undefined; // modo servidor: la respuesta en curso (el servidor la cuenta como UNA consulta)
   private tokens: Tokens = NO_TOKENS();
   private activeModel: string | null = null;
@@ -87,9 +99,11 @@ export class FinancialAgent {
   abort() { this.aborted = true; }
   private check() { if (this.aborted) throw new AbortedError(); }
 
-  private async request(model: string, withTools: boolean, hooks: Hooks): Promise<any> {
-    const body: Record<string, unknown> = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: this.contents };
-    if (withTools) body.tools = [{ functionDeclarations: DECLARATIONS }];
+  private async request(model: string, withTools: boolean, hooks: Hooks, task?: Task): Promise<any> {
+    const body: Record<string, unknown> = task
+      ? { systemInstruction: { parts: [{ text: TASKS[task].system }] }, contents: this.contents, generationConfig: TASKS[task].config }
+      : { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: this.contents };
+    if (withTools && !task) body.tools = [{ functionDeclarations: DECLARATIONS }];
     let delay = this.o.retryDelayMs;
     for (let attempt = 0; ; attempt++) {
       this.check();
@@ -129,10 +143,29 @@ export class FinancialAgent {
   }
 
   /** Prueba los modelos en orden de preferencia; los no disponibles o saturados se saltean (y se recuerdan). */
-  /** Modo servidor: una vuelta del modelo a través del servidor de FinAgent (que pone la clave, el prompt y elige el modelo). */
-  private async generateViaTransport(withTools: boolean): Promise<any> {
+  /** Modo servidor: una vuelta del modelo a través del servidor de Fygen (que pone la clave, el prompt y elige el modelo). */
+  private async generateViaTransport(withTools: boolean, task?: Task, hooks: Hooks = {}): Promise<any> {
     this.check();
-    const r = await this.o.transport!.generate({ contents: this.contents, withTools, turn: this.turn });
+    let r: Awaited<ReturnType<Transport['generate']>>;
+    let retriedBusy = false;
+    for (let attempt = 0; ; attempt++) {
+      try { r = await this.o.transport!.generate({ contents: this.contents, withTools, turn: this.turn, ...(task ? { task } : {}) }); break; }
+      catch (e) {
+        // Cortes de red (típico al volver de otra app): se espera a que la app esté a la vista y se reintenta hasta 2 veces antes de mostrar el error.
+        const be = e as { name?: string; kind?: string; scope?: string; retryAfterSec?: number };
+        if (be?.name !== 'ServerBusyError') throw e;
+        if (be.kind === 'network' && attempt < 2) { await whenVisible(30_000); this.check(); await sleep(800 * (attempt + 1)); continue; }
+        // Falla momentánea de Gemini o cupo por minuto con espera corta: se espera lo que diga el servidor y se reintenta una vez
+        // (la consulta no se cobra si falla), en vez de mostrarle el error a la persona.
+        const wait = be.retryAfterSec ?? 10;
+        if ((be.kind === 'busy' || (be.kind === 'capacity' && be.scope === 'minute')) && wait <= 25 && !retriedBusy) {
+          retriedBusy = true;
+          for (let left = wait; left > 0; left--) { hooks.onStatus?.(t('Mucha demanda en Google; reintento en {n} s…', { n: left })); this.check(); await sleep(1000); }
+          hooks.onStatus?.(t('Reintentando…')); continue;
+        }
+        throw e;
+      }
+    }
     this.turn = r.turn ?? this.turn;
     this.activeModel = r.model;
     this.o.models.active = r.model;
@@ -142,8 +175,8 @@ export class FinancialAgent {
     return r.data;
   }
 
-  private async generate(withTools: boolean, hooks: Hooks): Promise<any> {
-    if (this.o.transport) return this.generateViaTransport(withTools);
+  private async generate(withTools: boolean, hooks: Hooks, task?: Task): Promise<any> {
+    if (this.o.transport) return this.generateViaTransport(withTools, task, hooks);
     const tried = new Set<string>();
     let last: GeminiError | null = null;
     for (;;) {
@@ -159,7 +192,7 @@ export class FinancialAgent {
         hooks.onStatus?.(`Cambiando a ${modelLabel(model)}…`);
       }
       try {
-        const data = await this.request(model, withTools, hooks);
+        const data = await this.request(model, withTools, hooks, task);
         this.activeModel = model;
         this.o.models.active = model;
         this.modelCalls++;
@@ -227,19 +260,75 @@ export class FinancialAgent {
     return text || null;
   }
 
-  async ask(question: string, hooks: Hooks = {}): Promise<AgentResult> {
+  private takePending(): string | undefined {
+    const p = this.pending; this.pending = null;
+    return p && Date.now() - p.at < 8 * 60_000 ? p.turn : undefined;
+  }
+  /** La persona descartó lo que había dictado: la consulta que se había descontado se devuelve. */
+  releasePending() { const p = this.pending; this.pending = null; if (p) void this.o.transport?.abandon?.(p.turn); }
+  hasPending(): boolean { return !!this.pending && Date.now() - this.pending.at < 8 * 60_000; }
+
+  /** Una vuelta suelta con un archivo o un audio: sin herramientas y sin tocar la conversación. */
+  private async oneShot(parts: any[], instruction: string, hooks: Hooks, task: Task): Promise<string> {
+    const saved = this.contents;
+    this.contents = [{ role: 'user', parts: [...parts, { text: instruction }] }];
+    try {
+      const data = await this.generate(false, hooks, task);
+      return ((data?.candidates?.[0]?.content?.parts ?? []) as any[]).filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('').trim();
+    } finally { this.contents = saved; }
+  }
+  private async readFile(att: Attachment, instruction: string, hooks: Hooks): Promise<string> {
+    if (att.kind === 'text') return att.text ?? '';
+    return this.oneShot([{ inlineData: { mimeType: att.mime, data: att.data } }], instruction, hooks, 'read');
+  }
+  /** Lee una o varias capturas (o un PDF) de una cartera y devuelve el JSON crudo del modelo. Cuenta como UNA consulta. */
+  async extractPortfolio(atts: Attachment[], instruction: string, hooks: Hooks = {}): Promise<string> {
+    this.aborted = false; this.modelCalls = 0; this.tokens = NO_TOKENS(); this.turn = undefined;
+    try { return await this.oneShot(atts.map((a) => ({ inlineData: { mimeType: a.mime, data: a.data } })), instruction, hooks, 'portfolio'); }
+    catch (e) { if (this.turn && !(e instanceof AbortedError)) void this.o.transport?.abandon?.(this.turn); throw e; }
+  }
+  /** Pasa a texto un audio. En modo servidor la consulta queda descontada para la pregunta que se envíe después. */
+  async transcribe(rec: Recording, hooks: Hooks = {}): Promise<string> {
+    this.releasePending(); this.aborted = false; this.modelCalls = 0; this.tokens = NO_TOKENS(); this.turn = undefined;
+    let text: string;
+    try { text = await this.oneShot([{ inlineData: { mimeType: rec.mime, data: rec.data } }], TRANSCRIBE_PROMPT, hooks, 'transcribe'); }
+    catch (e) { if (this.turn && !(e instanceof AbortedError)) void this.o.transport?.abandon?.(this.turn); throw e; }
+    text = text.replace(/^["“«]+|["”»]+$/g, '').trim();
+    if (!text || /^SIN_VOZ\b/.test(text)) { if (this.turn) void this.o.transport?.abandon?.(this.turn); return ''; }
+    if (this.turn) this.pending = { turn: this.turn, at: Date.now() };
+    return text.slice(0, 1500);
+  }
+
+  async ask(question: string, hooks: Hooks = {}, attach?: Attachment): Promise<AgentResult> {
+    // Avisa cuándo empieza y termina una respuesta (lo usan las notificaciones si la persona sale de la app mientras se analiza).
+    emitAgentActivity('start', question);
+    try { const r = await this.askTurn(question, hooks, attach); emitAgentActivity('done', question); return r; }
+    catch (e) { emitAgentActivity(e instanceof AbortedError ? 'aborted' : 'fail', question); throw e; }
+  }
+
+  private async askTurn(question: string, hooks: Hooks, attach?: Attachment): Promise<AgentResult> {
     this.aborted = false;
     this.modelCalls = 0;
-    this.turn = undefined;
+    this.turn = this.takePending();
     this.tokens = NO_TOKENS();
+    const asked = question;
+    let attached: { name: string; text: string } | undefined;
+    if (attach) {
+      try { attached = { name: attach.name, text: (await this.readFile(attach, READ_FILE_PROMPT, hooks)).slice(0, 6000) }; }
+      catch (e) { if (this.turn && !(e instanceof AbortedError)) void this.o.transport?.abandon?.(this.turn); throw e; }
+      question = wrapAttachment(attach.name, attached.text, attach.truncated) + asked;
+    }
     this.contents = historyToContents(this.history);
-    const hint = languageHint(question); // si el usuario escribe en inglés, se le recuerda al modelo en cada turno (el historial guarda solo la pregunta)
-    this.contents.push(userMsg(question + hint));
+    const hint = languageHint(asked); // si el usuario escribe en inglés, se le recuerda al modelo en cada turno (el historial guarda solo la pregunta)
+    const recall = memoryNote(asked, this.history.map((h) => h.q), Date.now(), detectLanguage(asked) === 'en' ? 'en' : 'es');   // lo ya explicado en otros chats (no se guarda en el historial)
+    const who = personaNote(detectLanguage(asked) === 'en' ? 'en' : 'es');   // el nombre de la persona (si tiene cuenta con perfil): tampoco se guarda en el historial
+    this.contents.push(userMsg(question + hint + recall + who));
     const calls: ToolCallRecord[] = [];
     try {
       let { answer, truncated } = await this.run(calls, hooks);
       const verify = () => verifyAnswer(answer, [...calls.map((c) => c.result), this.priorNumbers], question);
       const list = (v: Verification) => v.unverified.slice(0, 8).map((u) => u.text).join(', ');
+      emitAgentActivity('verifying', question);
       let verification = verify();
       const draft = { checked: verification.checked, unverified: verification.unverified.map((u) => u.text) };
       let corrected = false, rewritten = false;
@@ -276,11 +365,12 @@ export class FinancialAgent {
 
       // Turno completo: se guarda de forma compacta y se recuerdan las cifras de las herramientas.
       this.history.push({ q: question, a: answer });
+      try { recordAnswer(asked, answer, calls); } catch { /* la memoria es opcional */ }
       this.history = this.history.slice(-MAX_TURNS);
       const numbers = [...new Set(collectNumbers(calls.map((c) => c.result)))];
       this.priorNumbers = [...new Set([...this.priorNumbers, ...numbers])].slice(-MAX_KNOWN_NUMBERS);
       const stats: AskStats = { modelCalls: this.modelCalls, toolSteps: calls.length, draftChecked: draft.checked, draftUnverified: draft.unverified, tokens: { ...this.tokens }, corrected, rewritten };
-      return { answer, toolCalls: calls, verification, model: this.model, truncated, corrected, redacted, stats, numbers };
+      return { answer, toolCalls: calls, verification, model: this.model, truncated, corrected, redacted, stats, numbers, ...(attached ? { attachment: attached } : {}) };
     } catch (e) {
       this.contents = historyToContents(this.history); // se descarta el turno incompleto
       // Modo servidor: si la respuesta falló (no si la detuvo el usuario) después de haber descontado la consulta, se devuelve.
@@ -292,3 +382,14 @@ export class FinancialAgent {
 
 export { flattenContents, historyToContents } from './contents';
 export type { Turn } from './contents';
+
+/** Espera a que la app esté a la vista (o hasta `ms`), para no reintentar mientras Android la tiene congelada. */
+function whenVisible(ms: number): Promise<void> {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return Promise.resolve();
+  return new Promise((res) => {
+    const done = () => { clearTimeout(t); document.removeEventListener('visibilitychange', on); res(); };
+    const on = () => { if (document.visibilityState !== 'hidden') done(); };
+    const t = setTimeout(done, ms);
+    document.addEventListener('visibilitychange', on);
+  });
+}

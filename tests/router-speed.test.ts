@@ -48,7 +48,8 @@ describe('límite de espera por modelo', () => {
   it('el modelo potente (con respaldo detrás) tiene un límite corto; el último de la cadena, uno largo; el análisis profundo, uno intermedio', async () => {
     let m = mk((c) => (c.model === 'gemini-3.8-flash' ? { status: 429, text: '{}' } : OK)); await m.r.generate(inp());
     expect(m.calls.map((c) => c.timeoutMs)).toEqual([ATTEMPT_TIMEOUT_MS.fast, ATTEMPT_TIMEOUT_MS.last]);
-    m = mk(() => OK); await m.r.generate(inp({ chain: chainFor(PLANS.free) })); expect(m.calls[0].timeoutMs).toBe(ATTEMPT_TIMEOUT_MS.last);                     // plan gratuito: no hay a dónde pasar
+    m = mk(() => OK); await m.r.generate(inp({ chain: chainFor(PLANS.free) })); expect(m.calls[0].timeoutMs).toBe(ATTEMPT_TIMEOUT_MS.fast);                     // plan gratuito: ahora tiene respaldo (Gemini 3.1 Flash-Lite)
+    m = mk(() => OK); await m.r.generate(inp({ chain: ['gemini-3.5-flash-lite'] })); expect(m.calls[0].timeoutMs).toBe(ATTEMPT_TIMEOUT_MS.last);                // un solo modelo: no hay a dónde pasar
     m = mk(() => OK); await m.r.generate(inp({ chain: ['gemini-3.1-pro-preview', 'gemini-3.5-flash-lite'], deep: true })); expect(m.calls[0].timeoutMs).toBe(ATTEMPT_TIMEOUT_MS.deep);
     expect(ATTEMPT_TIMEOUT_MS.fast).toBeLessThan(ATTEMPT_TIMEOUT_MS.deep); expect(ATTEMPT_TIMEOUT_MS.deep).toBeLessThan(ATTEMPT_TIMEOUT_MS.last);
   });
@@ -107,7 +108,7 @@ describe('de punta a punta: el servidor y el razonamiento', () => {
     let calls = 0;
     const s = await makeServer({ gemini: async () => { calls++; throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); } });
     const plus = await s.session('plus', 'tel-plus-00000002'); const r = await s.ask(plus.token);
-    expect(r.status).toBe(503); expect(r.json.error).toBe('busy'); expect(calls).toBe(1);                    // sin reintento al mismo modelo
+    expect(r.status).toBe(503); expect(r.json.error).toBe('busy'); expect(calls).toBe(2);                    // uno por modelo (principal y respaldo), sin reintento al mismo
   });
 });
 

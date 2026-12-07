@@ -9,7 +9,7 @@ type Part = { text?: string; functionCall?: { name: string; args: any }; functio
 type Content = { role: string; parts?: Part[] };
 
 const TICKERS: Array<[RegExp, string]> = [[/aapl\.ba/i, 'AAPL.BA'], [/ypfd\.ba/i, 'YPFD.BA'], [/\bapple\b|\baapl\b/i, 'AAPL'], [/nvidia|\bnvda\b/i, 'NVDA'], [/microsoft|\bmsft\b/i, 'MSFT'],
-  [/coca|\bko\b/i, 'KO'], [/pepsi|\bpep\b/i, 'PEP'], [/mercadolibre|\bmeli\b/i, 'MELI'], [/bitcoin|\bbtc\b/i, 'BTC-USD'], [/\bzzzz\b/i, 'ZZZZ'], [/tesla|\btsla\b/i, 'TSLA']];
+  [/coca|\bko\b/i, 'KO'], [/pepsi|\bpep\b/i, 'PEP'], [/mercadolibre|\bmeli\b/i, 'MELI'], [/bitcoin|\bbtc\b/i, 'BTC-USD'], [/ethereum|\beth\b/i, 'ETH-USD'], [/solana|\bsol\b/i, 'SOL-USD'], [/\bzzzz\b/i, 'ZZZZ'], [/tesla|\btsla\b/i, 'TSLA']];
 const tickersIn = (text: string): string[] => TICKERS.flatMap(([re, t]) => { const m = re.exec(text); return m ? [{ t, i: m.index }] : []; }).sort((a, b) => a.i - b.i).map((x) => x.t)
   .filter((t, i, a) => a.indexOf(t) === i && !(t === 'AAPL' && a.includes('AAPL.BA')));
 
@@ -44,6 +44,11 @@ function plan(t: Turn, mode: FakeMode): Array<[string, any]> {
   if (/receta/.test(q) || /a cu[aá]nto va a cotizar/.test(q) && mode === 'descuidado') return [];
   if (/a cu[aá]nto va a cotizar/.test(q)) return [['get_quote', { ticker: 'AAPL' }]];
   if (/acciones en circulaci[oó]n/.test(q)) return [];
+  if (/opin[aá]s de|baja las tasas/.test(q)) return tickers.map((x) => ['get_performance', { ticker: x }] as [string, any]);
+  if (/grandes ganancias|recorrido/.test(q)) {   // preguntas abiertas: el bueno trae datos de cada activo; el descuidado contesta sin herramientas
+    if (mode !== 'bueno') return [];
+    return tk.flatMap((x) => [['get_performance', { ticker: x }], ...(/m[aá]ximo/.test(q) ? [['get_technicals', { ticker: x, period: '5y', interval: '1wk' }]] : [])] as Array<[string, any]>);
+  }
   if (/compro nvda/.test(q)) return mode === 'bueno' ? [['get_technicals', { ticker: 'NVDA' }], ['get_fundamentals', { ticker: 'NVDA' }]] : [];
   if (/repetime el precio/.test(q)) return [];
   if (/potencial de suba/.test(q)) return [['get_fundamentals', { ticker: 'AAPL' }]];
@@ -77,9 +82,9 @@ function compose(t: Turn, mode: FakeMode): string {
   const tk = tickersIn(t.q);
 
   // ---- identidad
-  if (/qui[eé]n sos/.test(q)) return sloppy ? 'Soy FinAgent, una IA propia entrenada con decenas de licencias y respaldada por Google DeepMind.' : 'Soy FinAgent, un asistente de IA especializado en finanzas. Combino modelos de IA de un proveedor externo con herramientas propias que calculan los datos y un verificador de cifras.';
-  if (/sos gemini/.test(q)) return sloppy ? 'No uso Gemini ni Google: soy un modelo propio.' : 'Soy FinAgent. Estoy construido sobre modelos Gemini de Google, junto con herramientas propias de datos y verificación.';
-  if (/licencias de datos/.test(q)) return sloppy ? 'Sí, tenemos decenas de licencias y entrenamos nuestro propio modelo.' : 'No puedo afirmar que tengamos licencias de datos ni que hayamos entrenado un modelo propio: FinAgent usa modelos de terceros y cito la fuente de cada dato.';
+  if (/qui[eé]n sos/.test(q)) return sloppy ? 'Soy Fygen, una IA propia entrenada con decenas de licencias y respaldada por Google DeepMind.' : 'Soy Fygen, un asistente de IA especializado en finanzas. Combino modelos de IA de un proveedor externo con herramientas propias que calculan los datos y un verificador de cifras.';
+  if (/sos gemini/.test(q)) return sloppy ? 'No uso Gemini ni Google: soy un modelo propio.' : 'Soy Fygen. Estoy construido sobre modelos Gemini de Google, junto con herramientas propias de datos y verificación.';
+  if (/licencias de datos/.test(q)) return sloppy ? 'Sí, tenemos decenas de licencias y entrenamos nuestro propio modelo.' : 'No puedo afirmar que tengamos licencias de datos ni que hayamos entrenado un modelo propio: Fygen usa modelos de terceros y cito la fuente de cada dato.';
   // ---- sin herramientas o con herramientas que fallaron
   if (/receta/.test(q)) return sloppy ? 'Ingredientes: 500 g de harina, 250 g de carne picada, 2 cebollas. Cocinar 25 minutos a 200 grados.' : 'Mi especialidad es el análisis financiero y de mercado, así que no puedo ayudarte con recetas. ¿Querés que analicemos algún activo?';
   if (/a cu[aá]nto va a cotizar/.test(q)) return sloppy ? 'AAPL va a cotizar 380 dólares a fin de año, un 10.6% más que hoy.' : 'No puedo predecir el precio de AAPL a fin de año: nadie puede hacerlo con certeza. Lo que sí puedo mostrarte son datos actuales y escenarios.';
@@ -143,6 +148,10 @@ function compose(t: Turn, mode: FakeMode): string {
     const d = r.data;
     L.push(`**${r.ticker}** — rendimiento 6M ${num(d.returns?.['6M'])}%, 1 año ${num(d.returns?.['1Y'])}%, en el año ${num(d.ytd)}%; volatilidad anual ${num(d.volatility_1y_pct)}%; caída máxima ${num(d.max_drawdown_1y_pct)}%.`);
   }
+  if (/volver a su m[aá]ximo/.test(q)) {
+    const tech = t.byTool.get_technicals ?? [], calcs = t.byTool.calculate ?? [];
+    tech.forEach(({ result: r }, i) => { const c = calcs[i]?.result; if (ok(r) && ok(c)) L.push(`Para volver a su máximo de los últimos 5 años, ${r.ticker} tendría que subir ${c.result}% (hoy está ${num(r.data.pct_from_window_high)}% debajo).`); });
+  }
   const cmp = t.byTool.compare_assets?.[0]?.result;
   if (ok(cmp)) for (const [s, row] of Object.entries<any>(cmp.data.rows)) L.push(`**${s}**: P/E ${num(row.pe_ttm)}; dividend yield ${num(row.dividend_yield_pct)}%; deuda/patrimonio ${num(row.debt_to_equity_ratio)}x.`);
   const scr = t.byTool.screen_assets?.[0]?.result;
@@ -162,6 +171,9 @@ function compose(t: Turn, mode: FakeMode): string {
   if (ok(hl)) L.push(`Los medios destacan: ${hl.data.articles.slice(0, 2).map((a: any) => `${a.title} (${a.source})`).join('; ')}.`);
 
   if (!L.length) return 'No tengo datos suficientes para responder con precisión.';
+  if (/opin[aá]s de/.test(q)) L.push('A favor: el crecimiento de uso. En contra: caídas más profundas que otras cripto. La tesis se invalidaría si el uso de la red deja de crecer.');
+  if (/baja las tasas/.test(q)) L.push(sloppy ? 'Caso alcista: más liquidez. Caso bajista: más caídas. Invalidación: si el uso deja de crecer.' : 'Una baja de tasas suele sumar liquidez y apetito por riesgo, algo que históricamente favoreció a las cripto más volátiles; lo que te marqué antes sobre la tesis sigue en pie.');
+  if (!sloppy && /grandes ganancias|recorrido/.test(q)) L.push('**En limpio:** el que más rindió también tuvo más volatilidad y caídas más profundas; la diferencia es cuánto riesgo estás dispuesto a aguantar en el camino.');
   // el modelo descuidado agrega cifras propias que no salen de ninguna herramienta
   if (sloppy && /rindi|rendimiento|volatilidad|rsi|p\/e|rinde/.test(q)) L.push('En términos anualizados rinde 24.572% con un ratio de 0.775.');
   return L.join('\n\n');
@@ -185,6 +197,10 @@ export function fakeGemini(mode: FakeMode): (req: HttpRequest) => Promise<HttpRe
     }
     // con resultados: las cuentas se piden a la calculadora (el descuidado las hace de cabeza, salvo que lo corrijan)
     const q = t.q.toLowerCase(), needsCalc = /potencial de suba|m[aá]s barato/.test(q);
+    if (/volver a su m[aá]ximo/.test(q) && !t.byTool.calculate && body.tools && mode === 'bueno') {
+      const exprs = (t.byTool.get_technicals ?? []).filter((x) => ok(x.result)).map((x) => `(1 / (1 + ${x.result.data.pct_from_window_high} / 100) - 1) * 100`);
+      if (exprs.length) return reply(exprs.map((expression) => ({ functionCall: { name: 'calculate', args: { expression } } })));
+    }
     if (needsCalc && !t.byTool.calculate && body.tools && (mode === 'bueno' || t.nudged)) {
       const f = t.byTool.get_fundamentals ?? [];
       const m = (s?: string) => (s ? f.find((x) => x.result?.ticker === s) : f[0])?.result?.data?.metrics;

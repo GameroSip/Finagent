@@ -36,7 +36,7 @@ await shot(p, 'TS1b-movimiento');
 check('sin plan, ofrece escribirlo y aclara que queda solo en el teléfono', /Escribir mi plan para días de tensión/.test(card) && /se guarda solo en este teléfono/.test(card));
 await p.evaluate(() => document.querySelector('#a-plan-edit').click()); await p.waitForSelector('#plan-text', { timeout: 4000 }); await sleep(500);
 await shot(p, 'TS2-plan');
-check('se abre la hoja "Mi plan" con aclaración de que la app no dice qué hacer, y sin texto de ejemplo que parezca un consejo', /FinAgent no te dice qué hacer/.test(await text(p, '.plan-sheet')) && (await p.$eval('#plan-text', (e) => e.value)) === '' && /Escribí qué vas a hacer \(o no hacer\)/.test(await p.$eval('#plan-text', (e) => e.placeholder)));
+check('se abre la hoja "Mi plan" con aclaración de que la app no dice qué hacer, y sin texto de ejemplo que parezca un consejo', /Fygen no te dice qué hacer/.test(await text(p, '.plan-sheet')) && (await p.$eval('#plan-text', (e) => e.value)) === '' && /Escribí qué vas a hacer \(o no hacer\)/.test(await p.$eval('#plan-text', (e) => e.placeholder)));
 const PLAN = 'Si hay tensión alta: no vender el mismo día y revisar mi tesis.';
 await p.type('#plan-text', PLAN); await sleep(150);
 check('cuenta los caracteres mientras escribe', /\d+ \/ 600/.test(await text(p, '#plan-count')));

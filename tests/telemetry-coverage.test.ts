@@ -41,9 +41,9 @@ describe('versión y panel', () => {
 });
 
 describe('indicador de estado en modo servidor', () => {
-  it('con servidor se chequea el servidor de FinAgent, no a Google (la clave de Gemini está en el servidor: llamarla desde el teléfono daba un falso "Permission denied")', () => {
+  it('con servidor se chequea el servidor de Fygen, no a Google (la clave de Gemini está en el servidor: llamarla desde el teléfono daba un falso "Permission denied")', () => {
     const s = readFileSync('src/views/settings.ts', 'utf8');
-    expect(s).toMatch(/isServerMode\(\) \? \{ name: 'FinAgent AI · servidor', run: \(\) => pingServer\(\) \}/); expect(s).toContain("name: 'Google Gemini · modelos'");
+    expect(s).toMatch(/isServerMode\(\) \? \{ name: 'Fygen AI · servidor', run: \(\) => pingServer\(\) \}/); expect(s).toContain("name: 'Google Gemini · modelos'");
     expect(readFileSync('src/server.ts', 'utf8')).toMatch(/export async function pingServer[\s\S]{0,260}'\/health'/);
   });
 });

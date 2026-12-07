@@ -1,6 +1,6 @@
 name: Servidor (Cloudflare)
 
-# Despliega (o actualiza) el servidor de FinAgent en Cloudflare Workers. Se ejecuta a mano: Actions → "Servidor (Cloudflare)" → Run workflow.
+# Despliega (o actualiza) el servidor de Fygen en Cloudflare Workers. Se ejecuta a mano: Actions → "Servidor (Cloudflare)" → Run workflow.
 # Necesita 5 secretos del repositorio (Settings → Secrets and variables → Actions). Guía paso a paso: server/README.md
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GEMINI_API_KEY (con facturación activada), JWT_SECRET, ADMIN_TOKEN
 on:
@@ -37,7 +37,7 @@ jobs:
           if [ ${#JWT_SECRET} -lt 32 ] || [ ${#ADMIN_TOKEN} -lt 32 ]; then echo "::error::JWT_SECRET y ADMIN_TOKEN deben tener al menos 32 caracteres al azar."; exit 1; fi
 
       - name: Tests del servidor
-        run: npx vitest run tests/server.test.ts tests/client-server.test.ts tests/analytics-server.test.ts
+        run: npx vitest run tests/server.test.ts tests/client-server.test.ts tests/analytics-server.test.ts tests/notifications.test.ts tests/accounts-server.test.ts tests/account-server.test.ts tests/smtp.test.ts
 
       - name: Crear la base de datos (si no existe) y preparar la configuración
         run: |
@@ -47,6 +47,16 @@ jobs:
           ID=$(npx wrangler@4 d1 list --json | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(l.find(d=>d.name==='finagent').uuid)")
           sed -i "s/REEMPLAZAR_POR_EL_ID_DE_D1/$ID/" wrangler.toml
           echo "Base de datos lista."
+
+      # El ID de cliente WEB de Google (no es secreto) sale de la misma variable que usa el APK: así app y servidor siempre coinciden.
+      - name: Habilitar el inicio de sesión con Google (si hay variable GOOGLE_WEB_CLIENT_ID)
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          if [ -n "$GOOGLE_WEB_CLIENT_ID" ]; then
+            sed -i "s#^\# GOOGLE_CLIENT_ID = .*#GOOGLE_CLIENT_ID = \"$GOOGLE_WEB_CLIENT_ID\"#" wrangler.toml
+            grep -q '^GOOGLE_CLIENT_ID' wrangler.toml && echo "Google habilitado en el servidor." || { echo "::error::No pude escribir GOOGLE_CLIENT_ID en wrangler.toml"; exit 1; }
+          else echo "::warning::No hay variable GOOGLE_WEB_CLIENT_ID: el inicio de sesión con Google queda deshabilitado en el servidor."; fi
 
       - name: Aplicar las migraciones de la base
         run: npx wrangler@4 d1 migrations apply finagent --remote
@@ -59,7 +69,19 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+          PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_USER: ${{ vars.GMAIL_USER }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
         run: |
+          # Cuentas con correo (opcional): pimienta de las contraseñas y Resend para mandar los códigos. Sin RESEND_API_KEY + MAIL_FROM no hay verificación ni recuperación.
+          if [ -n "$PASSWORD_PEPPER" ]; then printf '%s' "$PASSWORD_PEPPER" | npx wrangler@4 secret put PASSWORD_PEPPER; fi
+          if [ -n "$GMAIL_USER" ] && [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_USER" | npx wrangler@4 secret put GMAIL_USER; printf '%s' "$GMAIL_APP_PASSWORD" | npx wrangler@4 secret put GMAIL_APP_PASSWORD; echo "Correo por Gmail habilitado."; fi
+          if [ -n "$RESEND_API_KEY" ] && [ -n "$MAIL_FROM" ]; then printf '%s' "$RESEND_API_KEY" | npx wrangler@4 secret put RESEND_API_KEY; printf '%s' "$MAIL_FROM" | npx wrangler@4 secret put MAIL_FROM; echo "Correo (Resend) habilitado."; elif [ -z "$GMAIL_USER" ]; then echo "::notice::Sin GMAIL_USER/GMAIL_APP_PASSWORD ni Resend: las cuentas funcionan con el código de recuperación, pero sin códigos por correo."; fi
           for v in GEMINI_API_KEY JWT_SECRET ADMIN_TOKEN; do
             printf '%s' "${!v}" | npx wrangler@4 secret put "$v"
           done
+          # Avisos push (opcional): JSON de la cuenta de servicio de Firebase. Sin él, el control periódico (cron) no manda nada.
+          if [ -n "$FCM_SERVICE_ACCOUNT" ]; then printf '%s' "$FCM_SERVICE_ACCOUNT" | npx wrangler@4 secret put FCM_SERVICE_ACCOUNT; echo "Push habilitado."; else echo "::notice::Sin secreto FCM_SERVICE_ACCOUNT: el servidor no manda avisos push."; fi

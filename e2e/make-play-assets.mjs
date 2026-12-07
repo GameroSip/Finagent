@@ -28,7 +28,7 @@ await f.goto(`http://localhost:${server.address().port}/`); await sleep(1500);
 await f.evaluate((d) => {
   document.body.innerHTML = `<div style="position:fixed;inset:0;background:#0E0E10;color:#F2EFE8;font-family:'IBM Plex Sans',system-ui,sans-serif;display:flex;align-items:center;padding:0 72px;gap:56px">
     <svg viewBox="0 0 85.2 100" width="162" height="190" style="flex:none"><path d="${d ?? ''}" fill="#D6B26A"/></svg>
-    <div><div style="font-size:78px;font-weight:600;letter-spacing:-.02em;line-height:1">FinAgent</div>
+    <div><div style="font-size:78px;font-weight:600;letter-spacing:-.02em;line-height:1">Fygen</div>
     <div style="margin-top:20px;font-size:34px;line-height:1.25;color:#D6B26A">Mercados claros.<br>Cifras con fuente.</div>
     <div style="margin-top:22px;font-size:22px;color:#9b9a95">Herramienta educativa · No es asesoramiento financiero</div></div></div>`;
 }, path);

@@ -1,10 +1,10 @@
-# Servidor de FinAgent (beta)
+# Servidor de Fygen (beta)
 
 La app **se abre y funciona**: no pide ni la clave de Gemini ni ningún código. En el primer arranque el teléfono crea solo su cuenta (gratis) en este servidor,
 que pone la clave del negocio, aplica el **modelo fijo y los límites de cada plan** y registra el uso. La clave de Gemini vive solo en el servidor.
 
 ```
-Teléfono (app)  ──►  Servidor de FinAgent (Cloudflare)  ──►  Gemini
+Teléfono (app)  ──►  Servidor de Fygen (Cloudflare)  ──►  Gemini
   · datos de mercado (Yahoo, DolarAPI…)   · cuenta automática · plan y modelo fijo · límites · cuidado del cupo · clave
   · verificador de cifras
 ```
@@ -60,6 +60,27 @@ El **servidor ya lo soporta y está probado** (verifica la firma del token de Go
 1. En Google Cloud: crear el *OAuth client ID* de tipo Web y el de Android (con el SHA-1 de tu firma) y poner el ID web en `GOOGLE_CLIENT_ID` (`wrangler.toml`; acepta varios separados por coma).
 2. En la app: instalar un plugin nativo de Google Sign-In y registrarlo con `registerGoogleProvider(...)`. No está incluido a propósito: sin un teléfono real y tu proyecto de Google no se puede probar, y un plugin sin probar podría romper la compilación. Mientras tanto el botón se muestra como "Próximamente".
 
+## Cuentas con correo y contraseña (migración 0004)
+
+Registro con correo, usuario, nombre y nacionalidad; inicio de sesión con correo o usuario; verificación del correo y recuperación de la contraseña con un código de 6 dígitos (vence en 15 minutos, 5 intentos). Las cuentas de invitado y de Google siguen funcionando igual; al registrarse, una cuenta de invitado se convierte (conserva plan y uso).
+
+1. **Migración** (una vez): `npx wrangler d1 migrations apply finagent --remote` (aplica `0004_accounts.sql`).
+2. **Secreto de contraseñas** (recomendado): `npx wrangler secret put PASSWORD_PEPPER` con una cadena larga al azar. Si no está, se usa `JWT_SECRET`. **No se cambia una vez que hay cuentas** (las contraseñas guardadas dejarían de servir).
+3. **Correo gratis con Gmail** (recomendado para empezar; llega a cualquier dirección, hasta 500 por día):
+   - Creá una cuenta de Gmail para la app (p. ej. `finagent.app@gmail.com`) y activá la verificación en dos pasos.
+   - En myaccount.google.com/apppasswords generá una "contraseña de aplicación" (16 letras).
+   - GitHub → Settings → Secrets and variables → Actions: variable `GMAIL_USER` (la dirección) y secreto `GMAIL_APP_PASSWORD`. El workflow los carga.
+   - No cambies la contraseña de esa cuenta: Google revoca las contraseñas de aplicación al cambiarla.
+   - Además, al registrarse cada persona recibe un **código de recuperación** (se muestra una sola vez) para entrar si olvida la contraseña aunque el correo no llegue.
+4. **Correo con Resend** (alternativa, cuando haya dominio propio; si están los dos, se usa Gmail):
+   - Creá la cuenta en resend.com y una API key con permiso "Sending access": `npx wrangler secret put RESEND_API_KEY`.
+   - `MAIL_FROM` (variable, no secreta): por ejemplo `Fygen <hola@tudominio.com>`.
+   - **Sin un dominio propio verificado en Resend, solo se puede mandar a la dirección con la que creaste la cuenta de Resend** (remitente `onboarding@resend.dev`). Sirve para probar vos; para la beta hace falta un dominio (registros DNS SPF y DKIM que Resend te indica).
+   - Plan gratis de Resend: 100 correos por día y 3.000 por mes.
+5. Con Gmail o Resend configurado, `/health` informa `mail: true` y la app muestra los pasos de verificación y "¿Olvidaste tu contraseña?".
+
+Contraseñas: PBKDF2-SHA256 con sal propia y la "pimienta" del servidor, 50.000 rondas por defecto (el plan gratis de Workers da 10 ms de procesador por pedido). Con Workers pago se puede subir con `PBKDF2_ITER`; las contraseñas viejas se actualizan solas al iniciar sesión. Cambiar o recuperar la contraseña cierra todas las demás sesiones. Límites: 30 registros y 30 inicios de sesión por IP y hora, bloqueo de la cuenta 1 hora tras 8 contraseñas incorrectas, 3 reenvíos de código por hora.
+
 ## Estadísticas de la beta (opt-in)
 Guía completa, con los criterios para decidir: [`docs/BETA.md`](../docs/BETA.md).
 - **Rutas:** `POST /v1/consent`, `POST /v1/events` (lotes de hasta 40, 90 por hora y usuario), `POST /v1/feedback`, `POST /v1/interest` con `{feature}` (votos), y para el administrador `GET /v1/admin/metrics?days=14` y `GET /v1/admin/events.csv`. Se ven en `/admin`, tarjeta *Beta*.
@@ -83,3 +104,14 @@ Probado: 285 tests, la app completa contra el servidor, 40 verificaciones en un 
 ## Desarrollo local
 `npm run server:dev` levanta el servidor en `http://localhost:8787` con un Gemini **falso** (no gasta cupo; token de administrador `dev-admin`).
 Con `GEMINI_API_KEY=… npm run server:dev` usa Gemini real. `npm run test:e2e-server` corre la app en un navegador real contra un servidor simulado.
+
+## Avisos push (opcional): dólar, miedo y codicia y resumen diario
+La app ya trae notificaciones **locales** (análisis listo, alertas de precio, termómetro de tensión) que no necesitan nada de esto.
+Para los avisos que manda el **servidor** (dólar, miedo y codicia cripto, resumen diario) hace falta Firebase:
+1. En [console.firebase.google.com](https://console.firebase.google.com) → *Agregar proyecto* → elegí **el mismo proyecto de Google Cloud** que usás para el inicio de sesión con Google.
+2. *Agregar app → Android*, paquete `com.fygenlabs.fygen` (el SHA-1 es opcional acá). Descargá `google-services.json`.
+3. GitHub → *Settings → Secrets and variables → Actions → New repository secret*: `GOOGLE_SERVICES_JSON` = el contenido completo de ese archivo. Con él, el workflow del APK instala el plugin de Firebase y la app se suscribe a los tópicos.
+4. Firebase → ⚙ *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*. Secreto `FCM_SERVICE_ACCOUNT` = el contenido del JSON descargado. (Verificá en Google Cloud que esté habilitada la *Firebase Cloud Messaging API*.)
+5. Volvé a desplegar el servidor (*Actions → Servidor (Cloudflare)*): aplica la migración `0003_push.sql` y carga el secreto. El Cron Trigger (`wrangler.toml → [triggers]`) corre cada 15 minutos; sin el secreto no hace nada.
+
+Cómo funciona sin datos personales: la app se suscribe a tópicos públicos por categoría, idioma y **hora UTC** (`macro_dolar_es_h13`), solo a las horas fuera del horario de silencio de la persona. El servidor manda cada aviso al tópico de la hora en curso y nunca sabe quién está suscripto. Antes de enviar, cada texto pasa por los mismos controles de cumplimiento que la app (`assertSafe` en `server/push.ts`): si un aviso prometiera "tiempo real" o sonara a recomendación, no sale.

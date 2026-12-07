@@ -1,4 +1,4 @@
-# Evaluación de FinAgent con Gemini real
+# Evaluación de Fygen con Gemini real
 
 > Con pocas respuestas no se puede afirmar un porcentaje: 0 alucinaciones en 8 respuestas es compatible con una tasa real de hasta ~37%. La corrida completa (41 respuestas) ya da un número más útil, y `--repeat=2` o `3` lo afina.
 
@@ -48,15 +48,15 @@ Con el cupo gratuito, los modelos preferidos se saturan rápido y la app pasa so
 reporte puede mezclar varios modelos: mirá la tabla **"Por modelo"**. Para comparar un modelo puntual usá `--only-model=...`.
 El tiempo que informa el reporte **no incluye** las pausas que el evaluador se impone para no saturar a Gemini.
 
-## El duelo: FinAgent contra otros enfoques (`npm run duel`)
+## El duelo: Fygen contra otros enfoques (`npm run duel`)
 Hace las **mismas 16 preguntas** (11 de datos verificables y 5 trampas), **en español y en inglés**, a tres brazos con el mismo reparto de modelos:
-**FinAgent** (herramientas + verificador), **Gemini a secas** (sin herramientas) y **Gemini + búsqueda de Google** (si tu clave lo permite).
+**Fygen** (herramientas + verificador), **Gemini a secas** (sin herramientas) y **Gemini + búsqueda de Google** (si tu clave lo permite).
 Usa datos **reales** (Yahoo, DolarAPI, ArgentinaDatos) y calcula la respuesta correcta justo antes de preguntar.
 - En GitHub: *Actions → "Duelo con Gemini real" → Run workflow* (podés elegir idioma, sacar la búsqueda o correr solo algunas preguntas).
 - En tu PC: `npm run duel` (o `-- --lang=es`, `-- --no-search`, `-- --only=quote-aapl,fx-blue`). `npm run duel:fake` prueba el instrumento sin gastar cuota.
 - **Yahoo bloquea los servidores de GitHub** (lo medimos: responde 429 al instante). Desde GitHub se puede correr solo la parte del dólar, riesgo país, brecha e inflación
   (`casos`: `fx-blue,fx-oficial,riesgo-pais,brecha,inflacion`, o `npm run duel -- --solo-argentina`). El duelo completo conviene correrlo en tu PC, donde Yahoo sí responde.
-- **Límites que el reporte avisa:** la respuesta correcta sale de las mismas fuentes que usa FinAgent (no lo valida por sí sola), son pocas preguntas,
+- **Límites que el reporte avisa:** la respuesta correcta sale de las mismas fuentes que usa Fygen (no lo valida por sí sola), son pocas preguntas,
   y si Yahoo no responde desde donde corre, lo dice y guarda un diagnóstico en vez de producir números engañosos.
 
 ## Qué NO mide

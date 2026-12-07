@@ -51,7 +51,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           if [ ! -f evals/reports/vol2-backtest.md ]; then echo "No hay reporte para publicar."; exit 0; fi
-          git config --global user.name "FinAgent radar"
+          git config --global user.name "Fygen radar"
           git config --global user.email "radar@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub

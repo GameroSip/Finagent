@@ -14,6 +14,9 @@ export interface UserRow { id: string; code: string; device_id: string; plan: Pl
 export interface TurnRow { id: string; user_id: string; created_at: number; calls: number; model: string; ticket: string; refunded: number }
 export interface CallRow { user_id: string; ts: number; model: string; in_tokens: number; out_tokens: number; thoughts: number; cached: number; cost_usd: number }
 
+export interface AccountRow { user_id: string; email: string | null; email_verified: number; pass_hash: string | null; recovery_hash: string | null; username: string | null; display_name: string | null; country: string | null; google_sub: string | null; epoch: number; created_at: string; updated_at: string }
+export interface CodeRow { user_id: string; kind: string; code_hash: string; email: string; expires_at: number; attempts: number }
+
 export interface EventRow { ts: number; day: string; name: string; props: string | null }
 
 export class SqlStore implements UsageStore {
@@ -88,7 +91,7 @@ export class SqlStore implements UsageStore {
     return (await this.sql.all<{ n: number }>('SELECT n FROM counters WHERE key = ?', key))[0]?.n ?? 0;
   }
 
-  // ---- turnos (una respuesta de FinAgent = varios pedidos al modelo, pero cuenta como UNA consulta)
+  // ---- turnos (una respuesta de Fygen = varios pedidos al modelo, pero cuenta como UNA consulta)
   async putTurn(t: TurnRow): Promise<void> {
     await this.sql.run('INSERT INTO turns (id, user_id, created_at, calls, model, ticket, refunded) VALUES (?, ?, ?, ?, ?, ?, 0)', t.id, t.user_id, t.created_at, t.calls, t.model, t.ticket);
   }
@@ -118,8 +121,27 @@ export class SqlStore implements UsageStore {
     await this.sql.run('INSERT INTO feedback (user_id, ts, kind, score, text, version) VALUES (?, ?, ?, ?, ?, ?)', f.user_id, f.ts, f.kind, f.score, f.text, f.version);
   }
   /** Borra TODO lo que el servidor guarda de una persona (cuenta, uso, consentimiento, eventos, comentarios, votos). Los contadores de límites quedan sin dueño: no se pueden asociar a nadie. */
+  // ---- cuentas con perfil
+  async getAccount(userId: string): Promise<AccountRow | null> { return (await this.sql.all<AccountRow>('SELECT * FROM accounts WHERE user_id = ?', userId))[0] ?? null; }
+  async accountByEmail(email: string): Promise<AccountRow | null> { return (await this.sql.all<AccountRow>('SELECT * FROM accounts WHERE email = ?', email))[0] ?? null; }
+  async accountByUsername(u: string): Promise<AccountRow | null> { return (await this.sql.all<AccountRow>('SELECT * FROM accounts WHERE username = ?', u))[0] ?? null; }
+  async accountByGoogle(sub: string): Promise<AccountRow | null> { return (await this.sql.all<AccountRow>('SELECT * FROM accounts WHERE google_sub = ?', sub))[0] ?? null; }
+  /** Crea o completa el perfil de una cuenta (solo cambia los campos que vienen). */
+  async upsertAccount(userId: string, f: Partial<Omit<AccountRow, 'user_id' | 'created_at' | 'updated_at'>>, nowIso: string): Promise<void> {
+    if (!(await this.getAccount(userId))) await this.sql.run('INSERT INTO accounts (user_id, created_at, updated_at) VALUES (?, ?, ?)', userId, nowIso, nowIso);
+    const keys = (Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== undefined && ['email', 'email_verified', 'pass_hash', 'recovery_hash', 'username', 'display_name', 'country', 'google_sub', 'epoch'].includes(k));
+    if (!keys.length) return;
+    await this.sql.run(`UPDATE accounts SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE user_id = ?`, ...keys.map((k) => f[k]), nowIso, userId);
+  }
+  async putCode(c: Omit<CodeRow, 'attempts'>): Promise<void> {
+    await this.sql.run('INSERT INTO email_codes (user_id, kind, code_hash, email, expires_at, attempts) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT(user_id, kind) DO UPDATE SET code_hash = excluded.code_hash, email = excluded.email, expires_at = excluded.expires_at, attempts = 0', c.user_id, c.kind, c.code_hash, c.email, c.expires_at);
+  }
+  async getCode(userId: string, kind: string): Promise<CodeRow | null> { return (await this.sql.all<CodeRow>('SELECT * FROM email_codes WHERE user_id = ? AND kind = ?', userId, kind))[0] ?? null; }
+  async bumpCode(userId: string, kind: string): Promise<void> { await this.sql.run('UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = ? AND kind = ?', userId, kind); }
+  async dropCode(userId: string, kind: string): Promise<void> { await this.sql.run('DELETE FROM email_codes WHERE user_id = ? AND kind = ?', userId, kind); }
+
   async deleteUser(userId: string): Promise<void> {
-    for (const t of ['events', 'feedback', 'consent', 'interest', 'calls', 'turns']) await this.sql.run(`DELETE FROM ${t} WHERE user_id = ?`, userId);
+    for (const t of ['events', 'feedback', 'consent', 'interest', 'calls', 'turns', 'accounts', 'email_codes']) await this.sql.run(`DELETE FROM ${t} WHERE user_id = ?`, userId);
     await this.sql.run('DELETE FROM users WHERE id = ?', userId);
   }
   async metricsRaw(sinceDay: string, names: string[]): Promise<RawMetrics> {

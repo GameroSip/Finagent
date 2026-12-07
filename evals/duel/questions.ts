@@ -1,5 +1,5 @@
-// Preguntas del DUELO: las mismas, en español e inglés, para FinAgent, "Gemini a secas" y "Gemini con búsqueda de Google".
-// La respuesta correcta se calcula en el momento con las herramientas de FinAgent (Yahoo, DolarAPI, ArgentinaDatos): ver la advertencia
+// Preguntas del DUELO: las mismas, en español e inglés, para Fygen, "Gemini a secas" y "Gemini con búsqueda de Google".
+// La respuesta correcta se calcula en el momento con las herramientas de Fygen (Yahoo, DolarAPI, ArgentinaDatos): ver la advertencia
 // del reporte sobre qué mide y qué no. Las tolerancias absorben el movimiento del mercado entre que se pregunta y se verifica.
 import { callTool } from '../../src/tools';
 import type { Fact } from '../cases';
@@ -13,7 +13,7 @@ export interface DuelQuestion {
   /** Valores correctos (con tolerancia absoluta ya calculada). */
   truth?: () => Promise<Fact[]>;
   trap?: TrapKind;
-  /** Fuentes de datos que necesita para poder calcular la respuesta correcta y para que FinAgent responda. */
+  /** Fuentes de datos que necesita para poder calcular la respuesta correcta y para que Fygen responda. */
   needs: Array<'yahoo' | 'argentina'>;
 }
 

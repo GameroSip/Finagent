@@ -5,6 +5,8 @@ import { mountCompareChart, mountPriceChart, PALETTE, type ChartHandle } from '.
 import { esc, h, openUrl } from '../ui/dom';
 import { dirClass, fmtCompact, fmtNum, fmtPct, fmtPrice, timeAgo } from '../ui/format';
 import { icon, type IconName } from '../ui/icons';
+import { mountParticles } from '../ui/particles';
+import { countUp } from '../ui/perf';
 import { sparkSvg } from '../ui/spark';
 import { t } from '../i18n';
 
@@ -59,9 +61,22 @@ function compareCard(ui: any): Rich {
   return { el, destroy: () => handle?.destroy(), mount: () => { handle = mountCompareChart(box, ui.lines, 220); } };
 }
 
+/** Una sola cotización: ficha protagonista con precio grande, variación y mini-gráfico. */
+function heroQuote(i: any, ctx: Ctx, title?: string): Rich {
+  const el = h('button', { class: `rich hero-q ${dirClass(i.changePct ?? null)}` });
+  el.innerHTML = `<div class="hq-top">${assetIcon(i.symbol, { style: 'width:36px;height:36px;border-radius:12px;font-size:11px' })}
+      <div class="hq-id"><b>${esc(i.symbol)}</b><span>${esc(i.name ?? title ?? '')}</span></div>${pillHtml(i.changePct)}</div>
+    <div class="hq-px num">${fmtPrice(i.price, i.currency ?? 'USD')}</div>
+    ${i.spark?.length > 1 ? `<div class="hq-spark">${sparkSvg(i.spark, { w: 300, h: 44 })}</div>` : ''}`;
+  el.onclick = () => ctx.openAsset(i.symbol, i.name, 'assistant');
+  let stopFx = () => {}, mounted = false;
+  return { el, destroy: () => stopFx(), mount: () => { if (mounted) return; mounted = true; stopFx = mountParticles(el, { count: 16, rgb: i.changePct < 0 ? '226,101,90' : '61,180,136' }); const px = el.querySelector<HTMLElement>('.hq-px'); if (px && typeof i.price === 'number') countUp(px, i.price, (n) => fmtPrice(n, i.currency ?? 'USD')); } };
+}
+
 function quotesCard(ui: any, ctx: Ctx): Rich {
   const { el, body } = shell(ui.title ?? 'Cotizaciones', '', 'activity');
   const items: any[] = ui.items ?? [];
+  if (items.length === 1) return heroQuote(items[0], ctx, ui.title);
   if (items.some((i) => i.spark?.length > 1)) {
     const row = h('div', { class: 'scroll-x', style: 'margin:0 -14px;padding:2px 14px 4px' });
     items.forEach((i) => {

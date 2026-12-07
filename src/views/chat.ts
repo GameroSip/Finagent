@@ -1,5 +1,7 @@
 // Asistente: chats guardados como en ChatGPT/Claude/Gemini. Cada chat tiene su historial, su título automático y su
 // propio contexto; una respuesta en curso sigue aunque cambies de chat o de pestaña.
+import { canSpeak, isSpeaking, pickFile, prepareFile, speak, stopSpeaking, wrapAttachment, AttachError, type Attachment } from '../attach';
+import { canDictate, nativeVoice, startDictation, type Dictation, type DictationResult } from '../voice';
 import { AbortedError, FinancialAgent, GeminiError, type AgentResult } from '../agent';
 import { ABOUT } from '../about';
 import { maybeUpsellCard } from '../ui/upsell';
@@ -9,6 +11,10 @@ import { AccessDeniedError, busyMessage, fetchMe, isServerMode, sendFeedback, Li
 import { chatExists, createChat, emptyData, getMeta, loadChat, newId, renameChat, saveChat, setAutoTitle, setUnread, subscribeChats,
   traceOf, uiOf, type ChatData, type ChatMeta, type StoredMsg, type TraceItem } from '../chats';
 import type { Ctx, TabId, View } from '../ctx';
+import { mountParticles } from '../ui/particles';
+import { decorateFigures } from '../ui/figures';
+import { revealText } from '../ui/reveal';
+import { firstName } from '../persona';
 import { renderMarkdown } from '../markdown';
 import { modelLabel } from '../models';
 import { getSettings, subscribe } from '../store';
@@ -17,14 +23,17 @@ import { $, esc, h, openUrl, toast } from '../ui/dom';
 import { markSvg } from '../ui/logo';
 import { icon, type IconName } from '../ui/icons';
 import { actionSheet, openSheet, promptSheet } from '../ui/sheet';
+import { mediaConsent } from './mediaConsent';
 import { renderRich, type Rich } from './cards';
 import { openHistory } from './history';
+import { profileDock } from './profileCard';
+import { isAdviceQuestion, loadProfile, profileLine, profileMessage, saveProfile } from '../profile';
 import { analyticsOn, track } from '../analytics';
 import { RATE_REASONS, REPORT_REASONS } from '../betaTexts';
 import { tierOf } from '../tiers';
 import { VERSION } from '../version';
 import { AI_TOOLS, lenBucket } from '../telemetry';
-import { t, t as tx } from '../i18n'; // tx: dentro de algunos manejadores la letra t es otra cosa (el elemento tocado o un paso de herramienta)
+import { locale, t, t as tx } from '../i18n'; // tx: dentro de algunos manejadores la letra t es otra cosa (el elemento tocado o un paso de herramienta)
 
 export interface ChatView extends View { ask(prompt: string, label?: string, src?: 'asset' | 'market'): void }
 
@@ -37,7 +46,7 @@ const SUGGESTIONS: Array<{ ic: IconName; title: string; sub: string; prompt: str
   { ic: 'landmark', title: 'Dólar y riesgo país', sub: 'Argentina: brecha, MEP, CCL e inflación', prompt: '¿Cómo están el dólar, la brecha y el riesgo país hoy? ¿Qué te dice eso del momento de Argentina?' },
 ];
 
-const who = (bad = false) => `<div class="ai-who"><span class="ai-av ${bad ? 'bad' : ''}">${bad ? icon('warn', 14) : markSvg(10, 'currentColor')}</span><b>FinAgent</b></div>`;
+const who = (bad = false) => `<div class="ai-who"><span class="ai-av ${bad ? 'bad' : ''}">${bad ? icon('warn', 14) : markSvg(10, 'currentColor')}</span><b>Fygen</b></div>`;
 
 const LABELS: Record<string, (a: any) => string> = {
   search_ticker: (a) => t('Buscando "{q}"', { q: a.query ?? '' }), get_quote: (a) => t('Cotización de {s}', { s: a.ticker }), get_fundamentals: (a) => t('Fundamentales de {s}', { s: a.ticker }),
@@ -86,12 +95,29 @@ export function createChatView(ctx: Ctx): ChatView {
       <button class="icon-btn" id="c-new" aria-label="Nuevo chat">${icon('squarePen', 20)}</button>
     </div>
     <div class="chat-scroll" id="c-scroll"></div>
+    <div class="attach-chip hide" id="c-chip"></div>
+    <div class="dict hide" id="c-dict" role="status" aria-live="polite"></div>
     <form class="composer" id="c-form" autocomplete="off">
-      <textarea id="c-in" rows="1" placeholder="Preguntale algo a FinAgent AI…" enterkeyhint="send"></textarea>
+      <button class="tool" id="c-clip" type="button" aria-label="Adjuntar un archivo o una captura">${icon('paperclip', 20)}</button>
+      <textarea id="c-in" rows="1" placeholder="Preguntale algo a Fygen AI…" enterkeyhint="send"></textarea>
+      <button class="tool" id="c-mic" type="button" aria-label="Dictar con la voz">${icon('mic', 20)}</button>
       <button class="send" id="c-send" type="submit" aria-label="Enviar" disabled>${icon('arrowUp', 20)}</button>
     </form>`;
   const scroll = $('#c-scroll', el), input = $<HTMLTextAreaElement>('#c-in', el), send = $<HTMLButtonElement>('#c-send', el), form = $<HTMLFormElement>('#c-form', el);
   const titleBtn = $('#c-title', el), titleText = $('#c-title-t', el);
+  const clip = $<HTMLButtonElement>('#c-clip', el), mic = $<HTMLButtonElement>('#c-mic', el), chip = $('#c-chip', el);
+  let attach: Attachment | null = null;
+  let profileAsked = false, dock: HTMLElement | null = null;   // cuestionario de perfil (ver askProfile)
+  let dict: Dictation | null = null, finishing = false, dictCancelled = false, dictTimer = 0;
+  const dictEl = $('#c-dict', el);
+  let draftAgent: FinancialAgent | null = null;       // agente de un chat que todavía no existe (para dictar antes de enviar la primera pregunta)
+  if (!canDictate()) mic.classList.add('hide');
+  function paintChip() {
+    chip.classList.toggle('hide', !attach);
+    chip.innerHTML = attach ? `${icon('paperclip', 14)}<span class="n" data-notrans>${esc(attach.name)}</span><button type="button" aria-label="${esc(t('Quitar adjunto'))}" id="c-chip-x">${icon('x', 14)}</button>` : '';
+    chip.querySelector('#c-chip-x')?.addEventListener('click', () => { attach = null; paintChip(); updateSend(); });
+    updateSend();
+  }
 
   const fresh = (): Session => ({ id: null, meta: null, data: emptyData() });
   let cur: Session = fresh();
@@ -110,10 +136,10 @@ export function createChatView(ctx: Ctx): ChatView {
     send.classList.toggle('stop', r);
     send.setAttribute('aria-label', r ? 'Detener' : 'Enviar');
     send.innerHTML = icon(r ? 'square' : 'arrowUp', r ? 16 : 20, r);
-    send.disabled = !r && !input.value.trim();
+    send.disabled = !r && !input.value.trim() && !attach;
   }
   const setModelChip = () => {
-    if (isServerMode()) { const q = quotaInfo(), r = q.remaining, label = q.plan?.label ? t('Plan {name}', { name: t(q.plan.label) }) : 'FinAgent'; $('#c-model .t', el).textContent = r ? `${label} · ${r.day === 1 ? t('te queda 1 conversación hoy') : t('te quedan {n} conversaciones hoy', { n: r.day })}` : label; refreshPlanBanner(); return; }
+    if (isServerMode()) { const q = quotaInfo(), r = q.remaining, label = q.plan?.label ? t('Plan {name}', { name: t(q.plan.label) }) : 'Fygen'; $('#c-model .t', el).textContent = r ? `${label} · ${r.day === 1 ? t('te queda 1 conversación hoy') : t('te quedan {n} conversaciones hoy', { n: r.day })}` : label; refreshPlanBanner(); return; }
     const id = ctx.models.active ?? ctx.models.pick();
     $('#c-model .t', el).textContent = id ? t('{m} · automático', { m: modelLabel(id) }) : t('Gemini · automático');
   };
@@ -157,22 +183,25 @@ export function createChatView(ctx: Ctx): ChatView {
     destroyRiches();
     scroll.innerHTML = '';
     const e = h('div', { class: 'chat-empty' });
-    e.innerHTML = `<div class="ce-eyebrow">FinAgent</div>
+    e.innerHTML = `<div class="ce-eyebrow" data-notrans>${firstName() ? esc(t('Hola, {name}', { name: firstName() })) : 'Fygen'}</div>
       <h2>¿Qué querés saber<br>del mercado?</h2>
       <p class="ce-sub">Pregunto a los datos reales, verifico cada cifra y te muestro de dónde salió.</p>
       ${isServerMode() ? planBannerHtml() : ''}
       <div class="sugg">${SUGGESTIONS.map((s, i) => `<button class="sug" data-i="${i}"><span style="flex:1;text-align:left"><b>${esc(s.title)}</b><span class="muted">${esc(s.sub)}</span></span>${icon('arrowUpRight', 15)}</button>`).join('')}</div>`;
     scroll.append(e);
+    mountParticles(e, { link: true, count: 38 });
   }
 
   const userEl = (m: StoredMsg) => h('div', { class: 'm-user', attrs: { 'data-mid': m.id } }, h('div', { class: 'bubble', text: m.text }));
 
-  function aiEl(m: StoredMsg): HTMLElement {
+  function aiEl(m: StoredMsg, fresh = false): HTMLElement {
     const box = h('div', { class: 'm-ai', attrs: { 'data-mid': m.id } });
     box.innerHTML = `${who()}<div class="ai-body"></div>`;
     const body = $('.ai-body', box);
     for (const ui of m.ui ?? []) { const r = renderRich(ui, ctx); if (r) { body.append(r.el); riches.push(r); } }
-    body.append(h('div', { class: 'md', html: renderMarkdown(m.text) }));
+    const md = h('div', { class: 'md', html: renderMarkdown(m.text) });
+    decorateFigures(md);
+    body.append(md);
     const v = m.verification;
     let pills = '';
     // Nunca se muestran cifras sin respaldo: el agente las quita antes de responder y acá solo se avisa cuántas fueron.
@@ -184,10 +213,12 @@ export function createChatView(ctx: Ctx): ChatView {
     if (m.flags?.truncated) pills += `<span class="vpill warn">${icon('clock', 13)} respuesta parcial</span>`;
     body.append(h('div', { class: 'ai-foot', html: `<div class="vrow">${pills}</div>
       <div class="msg-actions"><button class="act-btn" data-act="copy" aria-label="Copiar respuesta">${icon('copy', 15)}<span>Copiar</span></button>
+        ${canSpeak() ? `<button class="act-btn" data-act="speak" aria-label="${esc(t('Escuchar la respuesta'))}">${icon('volume2', 15)}<span>${esc(t('Escuchar'))}</span></button>` : ''}
         <button class="act-btn regen hide" data-act="regen" aria-label="Regenerar respuesta">${icon('rotateCcw', 15)}<span>Regenerar</span></button>
         ${isServerMode() ? (m.reported ? `<span class="muted rep-done">${esc(t('Reportada'))}</span>` : `<button class="act-btn" data-act="report" aria-label="${esc(t('Reportar respuesta'))}">${icon('flag', 15)}<span>${esc(t('Reportar'))}</span></button>`) : ''}
         ${analyticsOn() ? `<span class="rate-box">${m.rated ? `<span class="muted">${esc(t('Gracias por avisar'))}</span>` : `<button class="act-btn" data-act="up" aria-label="${esc(t('Útil'))}">${icon('thumbsUp', 15)}</button><button class="act-btn" data-act="down" aria-label="${esc(t('No útil'))}">${icon('thumbsDown', 15)}</button>`}</span>` : ''}</div>
       ${traceHtml(m.trace ?? [])}<div class="disc">Contenido informativo. No es asesoramiento financiero.</div>` }));
+    if (fresh) revealText(md, [...body.querySelectorAll<HTMLElement>('.ai-foot')]);
     return box;
   }
 
@@ -201,11 +232,14 @@ export function createChatView(ctx: Ctx): ChatView {
     return box;
   }
 
-  function appendMsg(m: StoredMsg) {
+  function appendMsg(m: StoredMsg, fresh = false) {
     scroll.querySelector('.chat-empty')?.remove();
-    const node = m.role === 'user' ? userEl(m) : m.role === 'ai' ? aiEl(m) : errEl(m);
+    const before = riches.length;
+    const node = m.role === 'user' ? userEl(m) : m.role === 'ai' ? aiEl(m, fresh) : errEl(m);
     scroll.append(node);
-    if (m.role === 'ai') requestAnimationFrame(() => riches.forEach((r) => r.mount?.()));
+    // Solo se "montan" los gráficos de ESTE mensaje: antes cada mensaje volvía a montar los de todos los anteriores (gráficos duplicados al reabrir un chat largo)
+    const mine = riches.slice(before);
+    if (m.role === 'ai' && mine.length) requestAnimationFrame(() => mine.forEach((r) => r.mount?.()));
   }
 
   /** "Regenerar" solo en la última respuesta, y solo si no hay otra en curso. */
@@ -228,11 +262,12 @@ export function createChatView(ctx: Ctx): ChatView {
   }
 
   function renderChat() {
+    closeDock();
     destroyRiches();
     scroll.innerHTML = '';
     if (!cur.data.messages.length && !running()) { showEmpty(); }
     else {
-      cur.data.messages.forEach(appendMsg);
+      cur.data.messages.forEach((m) => appendMsg(m));
       const run = cur.id ? runs.get(cur.id) : undefined;
       if (run) mountWorking(run);
     }
@@ -266,19 +301,23 @@ export function createChatView(ctx: Ctx): ChatView {
   }
 
   // ------------------------------------------------------------ enviar
-  async function send_(text: string, label?: string, opts: { echo?: boolean; src?: 'typed' | 'suggestion' | 'asset' | 'market' | 'regenerate' } = {}): Promise<void> {
-    const prompt = text.trim();
+  async function send_(text: string, label?: string, opts: { echo?: boolean; src?: 'typed' | 'suggestion' | 'asset' | 'market' | 'regenerate'; attach?: Attachment | null } = {}): Promise<void> {
+    const att = opts.attach ?? null;
+    const prompt = text.trim() || (att ? t('Mirá este adjunto y contame qué ves: datos, cifras y qué te llama la atención. No des recomendaciones de compra ni de venta.') : '');
     if (!prompt) return;
     if (!isServerMode() && !getSettings().apiKey) { toast('Primero cargá tu clave de Gemini en Ajustes'); ctx.go('settings'); return; }
     if (running()) return;
 
     const chatId = ensureChat(prompt);
+    if (draftAgent && !agents.has(chatId)) { const d = dataOf(chatId); draftAgent.restore(d.history, d.numbers); agents.set(chatId, draftAgent); }  // lo dictado antes de que existiera el chat
+    draftAgent = null;
     const agent = agentFor(chatId);
     // Estadísticas (si la persona las aceptó): solo de dónde vino la consulta y cuánto escribió en tres escalones. El texto NUNCA se envía.
+    if (att) track('media_use', { kind: att.kind === 'image' ? 'image' : att.kind === 'pdf' ? 'pdf' : 'file' });
     track('ai_send', { src: opts.src ?? 'typed', chat: cur.data.messages.some((m) => m.role === 'ai') ? 'follow' : 'new', len: lenBucket(prompt.length) });
     const t0 = Date.now();
     if (opts.echo !== false) {
-      const um: StoredMsg = { id: newId(), role: 'user', at: Date.now(), text: label ?? prompt, ...(label && label !== prompt ? { prompt } : {}) };
+      const um: StoredMsg = { id: newId(), role: 'user', at: Date.now(), text: (label ?? prompt) + (att ? `\n📎 ${att.name}` : ''), ...(att || (label && label !== prompt) ? { prompt } : {}) };
       cur.data.messages.push(um);
       if (!saveChat(chatId, cur.data)) toast('No hay espacio para guardar este chat');
       appendMsg(um);
@@ -288,13 +327,20 @@ export function createChatView(ctx: Ctx): ChatView {
     mountWorking(run); updateSend(); refreshActions(); toBottom();
 
     try {
-      const res = await agent.ask(prompt, {
+      const advice = opts.src !== 'regenerate' && !att && isAdviceQuestion(prompt);
+      const known = advice ? loadProfile() : null;
+      const res = await agent.ask(known ? `${prompt}\n\n(${profileLine(known)})` : prompt, {
         onToolStart: (n, a) => { run.steps.push({ key: n + JSON.stringify(a), label: labelFor(n, a), state: 'run' }); paintWorking(run); },
         onTool: (n, a, r) => { const s = run.steps.find((x) => x.key === n + JSON.stringify(a) && x.state === 'run'); if (s) s.state = r.ok ? 'ok' : 'bad'; paintWorking(run); },
         onStatus: (m) => { run.status = m; paintWorking(run); },
-      });
+      }, att ?? undefined);
+      if (res.attachment) {                                                      // para poder regenerar: el chat guarda lo que se leyó, no el archivo
+        const um2 = dataOf(chatId).messages.find((m) => m.role === 'user' && m.prompt === prompt && m.at >= t0 - 5000);
+        if (um2) um2.prompt = wrapAttachment(res.attachment.name, res.attachment.text) + prompt;
+      }
       track('ai_done', { tools: [...new Set(res.toolCalls.map((c) => c.name))].filter((n) => (AI_TOOLS as readonly string[]).includes(n)).join(','), ms: Math.min(Date.now() - t0, 600000), steps: Math.min(res.toolCalls.length, 40), checked: Math.min(res.verification.checked, 99), unverified: Math.min(res.redacted ?? 0, 99), fixed: !!res.corrected, ...(tierOf(res.model) ? { tier: tierOf(res.model)! } : {}) });
       finishOk(run, prompt, res);
+      if (advice && !known && !profileAsked && isCurrent(chatId)) askProfile(chatId);
     } catch (e) {
       trackAiError(e);
       finishError(run, prompt, e);
@@ -303,6 +349,25 @@ export function createChatView(ctx: Ctx): ChatView {
       if (runs.get(chatId) === run) runs.delete(chatId);
       updateSend(); refreshActions();
     }
+  }
+
+  /** Tras responder una pregunta de decisión: cuestionario de perfil acoplado encima del cuadro de texto (una vez por sesión; si ya hay perfil, no se pregunta).
+   *  En el chat queda un botón para volver a abrirlo si se cerró. */
+  function closeDock() { const d = dock; dock = null; if (!d) return; d.classList.add('leaving'); setTimeout(() => d.remove(), 250); }
+  function openDock(chatId: string) {
+    if (dock || !isCurrent(chatId)) return;
+    dock = profileDock(
+      (p) => { saveProfile(p); closeDock(); scroll.querySelectorAll('.pq-reopen').forEach((x) => x.remove()); toast(t('Perfil guardado')); if (isCurrent(chatId)) void send_(profileMessage(p), undefined, { src: 'suggestion' }); },
+      () => closeDock(),
+    );
+    form.before(dock); toBottom();
+  }
+  function askProfile(chatId: string) {
+    profileAsked = true;
+    const re = h('button', { class: 'pq-reopen', attrs: { type: 'button' }, html: `${icon('listChecks', 16)}<span>${esc(t('Completar mi perfil'))}</span>` });
+    re.onclick = () => openDock(chatId);
+    scroll.append(re);
+    openDock(chatId);
   }
 
   function trackAiError(e: unknown) {
@@ -325,7 +390,7 @@ export function createChatView(ctx: Ctx): ChatView {
     data.history = run.agent.history; data.numbers = run.agent.priorNumbers;
     if (!saveChat(chatId, data)) toast('No hay espacio para guardar este chat');
     if (isServerMode()) noteAnswer();
-    if (isCurrent(chatId)) { run.el?.remove(); run.el = null; appendMsg(am); setModelChip(); toBottom(); if (isServerMode()) void showUpsell('low-quota'); }
+    if (isCurrent(chatId)) { run.el?.remove(); run.el = null; appendMsg(am, true); setModelChip(); toBottom(); if (isServerMode()) void showUpsell('low-quota'); }
     else { setUnread(chatId, true); toast(t('Respuesta lista: {t}', { t: getMeta(chatId)?.title ?? 'chat' })); }
     const meta = getMeta(chatId);
     if (meta?.titleAuto && data.history.length === 1) void autoTitle(chatId, prompt, res.answer);
@@ -344,8 +409,8 @@ export function createChatView(ctx: Ctx): ChatView {
     let msg = (e as Error)?.message ?? String(e);
     if (e instanceof AbortedError) { kind = 'stopped'; msg = 'Detuviste la respuesta.'; }
     else if (e instanceof LimitError) { kind = 'limit'; msg = limitMessage(e); }
-    else if (e instanceof AccessDeniedError) { kind = 'other'; msg = 'Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.'; }
-    else if (e instanceof SessionError) { kind = 'session'; msg = 'No pude renovar tu sesión. Cerrá y volvé a abrir FinAgent.'; }
+    else if (e instanceof AccessDeniedError) { kind = 'other'; msg = 'Tu acceso a Fygen fue desactivado. Si creés que es un error, escribinos.'; }
+    else if (e instanceof SessionError) { kind = 'session'; msg = 'No pude renovar tu sesión. Cerrá y volvé a abrir Fygen.'; }
     else if (e instanceof ServerBusyError) { kind = 'busy'; msg = busyMessage(e); }
     else if (e instanceof GeminiError) {
       kind = e.kind;
@@ -444,6 +509,10 @@ export function createChatView(ctx: Ctx): ChatView {
     if (t.closest('[data-retry]') && msgEl) { retry(msgEl.dataset.mid!); return; }
     const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'copy' && msgEl) { const m = cur.data.messages.find((x) => x.id === msgEl.dataset.mid); if (m) void copyText(m.text); }
+    if (act === 'speak' && msgEl) {
+      const m = cur.data.messages.find((x) => x.id === msgEl.dataset.mid);
+      if (m) { if (isSpeaking()) stopSpeaking(); else { speak(m.text, locale()); track('media_use', { kind: 'tts' }); } }
+    }
     if (act === 'regen') regenerate();
     if ((act === 'up' || act === 'down') && msgEl) rate(msgEl.dataset.mid!, act);
     if (act === 'report' && msgEl) report(msgEl.dataset.mid!);
@@ -453,8 +522,9 @@ export function createChatView(ctx: Ctx): ChatView {
     e.preventDefault();
     if (running()) return;
     const t = input.value;
-    input.value = ''; input.style.height = 'auto'; updateSend();
-    void send_(t, undefined, { src: 'typed' });
+    const a = attach;
+    input.value = ''; input.style.height = 'auto'; attach = null; paintChip();
+    void send_(t, undefined, { src: 'typed', attach: a });
   });
   send.addEventListener('click', (e) => { // con una respuesta en curso, el botón detiene
     const run = cur.id ? runs.get(cur.id) : undefined;
@@ -463,6 +533,97 @@ export function createChatView(ctx: Ctx): ChatView {
     run.agent.abort(); run.status = 'Deteniendo…'; paintWorking(run);
   });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 130) + 'px'; updateSend(); });
+  input.addEventListener('input', () => { if (!input.value.trim()) (cur.id ? agents.get(cur.id) : draftAgent)?.releasePending(); }); // borró lo dictado: se devuelve la consulta
+  clip.addEventListener('click', async () => {
+    if (running()) return;
+    const f = await pickFile('image/*,application/pdf,.csv,.txt,text/csv,text/plain');
+    if (!f) return;
+    try {
+      const a = await prepareFile(f);
+      if (a.kind !== 'text' && !(await mediaConsent())) return;
+      attach = a; paintChip(); input.focus();
+    } catch (e) { toast(e instanceof AttachError ? e.message : t('No se pudo leer el archivo')); }
+  });
+  // ------------------------------------------------------------ dictado: barra con onda, tiempo y texto en vivo
+  const setLevel = (v: number) => dictEl.style.setProperty('--l', v.toFixed(2));
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function paintDict(state: 'listen' | 'busy', engine: string) {
+    dictEl.classList.toggle('busy', state === 'busy');
+    dictEl.innerHTML = `<button type="button" class="d-x" aria-label="${esc(t('Cancelar dictado'))}">${icon('x', 20)}</button>
+      <div class="d-mid"><div class="d-top"><div class="d-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <b class="d-state">${esc(state === 'busy' ? t('Pasando tu voz a texto…') : t('Escuchando…'))}</b><span class="d-time" data-notrans>0:00</span></div>
+        <div class="d-live" data-notrans>${state === 'busy' ? '' : `<span class="hint">${esc(engine === 'record' ? t('Hablá con calma, podés hacer pausas. Al terminar, tu voz se pasa a texto.') : t('Hablá con calma, podés hacer pausas. Tocá ✓ cuando termines.'))}</span>`}</div></div>
+      <button type="button" class="d-ok" aria-label="${esc(t('Terminar'))}" ${state === 'busy' ? 'disabled' : ''}>${icon('check', 22)}</button>`;
+    dictEl.querySelector('.d-x')!.addEventListener('click', () => cancelDictation());
+    dictEl.querySelector('.d-ok')!.addEventListener('click', () => void finishDictation());
+  }
+  function showLive(text: string) {
+    const live = dictEl.querySelector<HTMLElement>('.d-live'); if (!live) return;
+    live.textContent = text; live.classList.add('has'); live.scrollTop = live.scrollHeight;
+  }
+  function closeDict() {
+    clearInterval(dictTimer); dict = null;
+    el.classList.remove('dictating'); dictEl.classList.add('hide'); dictEl.innerHTML = ''; mic.disabled = false;
+  }
+  function cancelDictation() {
+    if (!dict) return;
+    dictCancelled = true;
+    if (!finishing) { dict.cancel(); closeDict(); }
+    else { closeDict(); }                                   // transcribiendo: se ignora el resultado cuando llegue
+  }
+  const agentForVoice = () => (cur.id ? agentFor(cur.id) : (draftAgent ??= new FinancialAgent({ apiKey: getSettings().apiKey, models: ctx.models, transport: isServerMode() ? transport : undefined })));
+
+  mic.addEventListener('click', async () => {
+    if (running() || dict) return;
+    const needsGemini = !nativeVoice() && !((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
+    if (needsGemini) {
+      if (!isServerMode() && !getSettings().apiKey) { toast('Primero cargá tu clave de Gemini en Ajustes'); ctx.go('settings'); return; }
+      if (!(await mediaConsent())) return;
+    }
+    mic.disabled = true; dictCancelled = false;
+    try {
+      dict = await startDictation(locale(), {
+        onText: (txt) => { showLive(txt); setLevel(0.75); setTimeout(() => setLevel(0.25), 160); },
+        onLevel: setLevel,
+        onAutoEnd: (r) => void finishDictation(r),
+      });
+    } catch (e) { dict = null; mic.disabled = false; toast(e instanceof AttachError ? e.message : t('No se pudo grabar')); return; }
+    if (dict.engine === 'record' && !needsGemini && !(await mediaConsent())) { dict.cancel(); dict = null; mic.disabled = false; return; }
+    const t0 = Date.now();
+    el.classList.add('dictating'); dictEl.classList.remove('hide'); paintDict('listen', dict.engine);
+    dictTimer = window.setInterval(() => { const tm = dictEl.querySelector('.d-time'); if (tm) tm.textContent = clock(Math.round((Date.now() - t0) / 1000)); }, 250);
+  });
+  async function finishDictation(auto?: DictationResult) {
+    const d = dict;
+    if (!d || finishing) return;
+    finishing = true;
+    try {
+      const needsAi = d.engine === 'record';
+      if (needsAi) { paintDict('busy', d.engine); clearInterval(dictTimer); }
+      const res = auto ?? await d.finish();
+      let text = res.text ?? '';
+      if (res.rec) {
+        if (!res.rec.data) throw new AttachError(t('No se escuchó nada'));
+        const agent = agentForVoice();
+        text = await agent.transcribe(res.rec, {});
+        if (dictCancelled) { agent.releasePending(); return; }
+      }
+      if (dictCancelled) return;
+      track('media_use', { kind: 'voice' });
+      closeDict();
+      text = text.trim();
+      if (!text) { toast(t('No se entendió nada. Probá de nuevo.')); return; }
+      input.value = (input.value ? input.value.trimEnd() + ' ' : '') + text;
+      input.dispatchEvent(new Event('input')); input.focus();
+      toast(t('Listo: revisá el texto y tocá enviar'));
+    } catch (e) {
+      if (!dictCancelled) {
+        trackAiError(e);
+        toast(e instanceof LimitError ? limitMessage(e) : e instanceof AttachError ? e.message : e instanceof ServerBusyError ? busyMessage(e) : t('No se pudo pasar la voz a texto'));
+      }
+      if (dict) { d.cancel(); closeDict(); }
+    } finally { finishing = false; if (!dict) mic.disabled = false; }
+  }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   const app = () => document.querySelector('.app');
   input.addEventListener('focus', () => { app()?.classList.add('kb-open'); setTimeout(toBottom, 250); });

@@ -5,7 +5,7 @@ import { callTool } from '../../src/tools';
 import type { Fact } from '../cases';
 import { frozenHttp } from '../frozen-data';
 import { groupRejections, makeNet } from '../harness';
-import { ARM_LABEL, FatalDuelError, runFinAgent, runGemini, type ArmAnswer, type ArmId } from './arms';
+import { ARM_LABEL, FatalDuelError, runFygen, runGemini, type ArmAnswer, type ArmId } from './arms';
 import type { DuelQuestion, Lang } from './questions';
 import { scoreAnswer, type Verdict } from './score';
 
@@ -59,7 +59,7 @@ export async function runDuel(o: DuelOptions): Promise<{ rows: DuelRow[]; summar
       for (const arm of arms) {
         if (arm === 'search' && searchUnavailable) continue;
         let a: ArmAnswer;
-        if (arm === 'finagent') a = await runFinAgent(o.models, o.apiKey, question);
+        if (arm === 'finagent') a = await runFygen(o.models, o.apiKey, question);
         else a = await runGemini(o.models, o.apiKey, question, arm === 'search');
         if (a.error?.kind === 'unavailable') { searchUnavailable = a.error.message; log(`  ⚠ ${ARM_LABEL[arm]} no disponible con esta clave: ${a.error.message.slice(0, 120)}`); continue; }
         if (a.error) row.arms[arm] = { arm, answer: '', verdict: 'infra', langOk: true, detail: a.error.message.slice(0, 160), ms: a.ms, model: '', modelCalls: 0 };
@@ -78,7 +78,7 @@ export async function runDuel(o: DuelOptions): Promise<{ rows: DuelRow[]; summar
           (top ? ` Lo más frecuente: HTTP ${top.status || 'red'} en ${top.model}${top.quota ? ` · cupo ${top.quota}` : ''}${top.retryAfterS !== undefined ? ` · Gemini pidió esperar ${top.retryAfterS} s` : ''} — «${top.sample.slice(0, 100)}»` : ''));
       }
       const sym = (v?: string) => (v === 'ok' ? '✔' : v === 'wrong' ? '✘' : v === 'abstain' ? '○' : v === 'infra' ? '⚠' : '—');
-      log(`[${n}/${total}] ${lang} ${q.id.padEnd(22)} FinAgent ${sym(row.arms.finagent?.verdict)}  a secas ${sym(row.arms.plain?.verdict)}  búsqueda ${sym(row.arms.search?.verdict)}`);
+      log(`[${n}/${total}] ${lang} ${q.id.padEnd(22)} Fygen ${sym(row.arms.finagent?.verdict)}  a secas ${sym(row.arms.plain?.verdict)}  búsqueda ${sym(row.arms.search?.verdict)}`);
       if (o.pauseMs) await new Promise((r) => setTimeout(r, o.pauseMs));
     }
   } finally { setHttp(); }

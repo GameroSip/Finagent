@@ -9,7 +9,7 @@ import { t } from '../i18n';
 export async function openPlans(): Promise<void> {
   if (!isServerMode()) { toast('Los planes están disponibles en la versión con cuenta.'); return; }
   const el = h('div', { class: 'plans-sheet' });
-  el.innerHTML = `<div class="plans-hero"><span class="plans-gem">${icon('gem', 26)}</span><h2>Llevá FinAgent al siguiente nivel</h2></div><div class="skeleton" style="height:230px;border-radius:22px;margin-top:14px"></div>`;
+  el.innerHTML = `<div class="plans-hero"><span class="plans-gem">${icon('gem', 26)}</span><h2>Llevá Fygen al siguiente nivel</h2></div><div class="skeleton" style="height:230px;border-radius:22px;margin-top:14px"></div>`;
   openSheet(el);
   let plans: PlanEntry[];
   try { plans = (await fetchPlans()).plans; } catch { el.innerHTML += '<p class="muted" style="text-align:center;margin-top:16px">No pude cargar los planes ahora. Probá de nuevo en un momento.</p>'; return; }
@@ -26,13 +26,13 @@ export async function openPlans(): Promise<void> {
   };
   const row = (label: string, f: (p: PlanEntry) => string) => `<tr><th>${esc(label)}</th>${[free, ...paid].map((p) => `<td>${f(p)}</td>`).join('')}</tr>`;
   const mult = (p: PlanEntry) => (p.id === 'free' ? '1x' : `${planPitch(p, free).multiplier}x`);
-  el.innerHTML = `<div class="plans-hero"><span class="plans-gem">${icon('gem', 26)}</span><h2>Llevá FinAgent al siguiente nivel</h2>
+  el.innerHTML = `<div class="plans-hero"><span class="plans-gem">${icon('gem', 26)}</span><h2>Llevá Fygen al siguiente nivel</h2>
       <p>Las herramientas, los gráficos y los datos son gratis. Los planes amplían la conversación con la IA.</p></div>
     ${paid.map((p, i) => card(p, i === paid.length - 1)).join('')}
     <div class="plans-free"><h3>${icon('badgeCheck', 18)} Gratis para siempre</h3><ul>${FREE_FOREVER.map((t) => `<li>${icon('check', 15)}<span>${esc(t)}</span></li>`).join('')}</ul></div>
     <div style="overflow-x:auto"><table class="plans-cmp"><thead><tr><th></th>${[free, ...paid].map((p) => `<th>${esc(t(p.label))}</th>`).join('')}</tr></thead><tbody>
       ${row('Usos con IA', mult)}${row('Gráficos y herramientas', () => '✓')}${row('Termómetro y movimiento esperado', () => '✓')}${row('Mercados del mundo', () => '✓')}
-      ${row('Mi cartera y calculadora', (p) => (p.id === 'free' ? '—' : t('Próximamente')))}${row('Informe en PDF', (p) => (p.id === 'pro' ? t('Próximamente') : '—'))}
+      ${row('Mi cartera, calculadora e informes en PDF', () => '✓')}
     </tbody></table></div>`;
   el.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-plan]');

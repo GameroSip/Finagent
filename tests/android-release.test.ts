@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 const TEMPLATE = `apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.finagent.app"
+    namespace = "com.fygenlabs.fygen"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.finagent.app"
+        applicationId "com.fygenlabs.fygen"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

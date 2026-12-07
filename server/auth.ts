@@ -16,7 +16,7 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export interface TokenPayload { sub: string; iat: number; exp: number }
+export interface TokenPayload { sub: string; iat: number; exp: number; /** solo cuentas con contraseña: cambia al cambiar la contraseña e invalida las sesiones viejas */ ep?: number }
 
 export async function signToken(p: TokenPayload, secret: string): Promise<string> {
   const head = toB64u(enc.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));

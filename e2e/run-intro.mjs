@@ -4,6 +4,7 @@
 import sharp from 'sharp';
 import * as M from './mocks.mjs';
 import { browser, check, checks, log, newPage, shot, server, sleep, tab } from './run.mjs';
+const secGo = async (p, s) => { await p.evaluate(() => document.querySelector('#s-back')?.click()); await new Promise((r) => setTimeout(r, 350)); await p.evaluate((x) => document.querySelector(`[data-sec="${x}"]`)?.click(), s); await new Promise((r) => setTimeout(r, 450)); };   // Ajustes por secciones: entra a la sección
 
 M.resetApi();
 const text = (p, sel) => p.$eval(sel, (e) => e.innerText).catch(() => '');
@@ -22,12 +23,12 @@ const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(()
 const step = async (ms) => { await p.evaluate((m) => { window.__t += m; }, ms); await frame(); };
 const phase = () => p.evaluate(() => document.querySelector('.launch')?.className ?? 'ninguna');
 await sleep(500); await shot(p, 'T1-carga');
-check('muestra la pantalla de carga con el logo 3D (WebGL), la palabra FINAGENT y una línea de progreso', await p.evaluate(() => { const c = document.querySelector('.stage-canvas'); return !!c && c.clientWidth > 200 && c.clientHeight > 300 && /FINAGENT/.test(document.querySelector('.launch-word')?.textContent ?? '') && !!document.querySelector('.launch-line i'); }));
-{ // se mira una captura real: en el centro tiene que haber un objeto dorado (no un lienzo vacío) y no puede estar quemado a blanco
+check('muestra la pantalla de carga con el logo 3D (WebGL), la palabra FYGEN y una línea de progreso', await p.evaluate(() => { const c = document.querySelector('.stage-canvas'); return !!c && c.clientWidth > 200 && c.clientHeight > 300 && /FYGEN/.test(document.querySelector('.launch-word')?.textContent ?? '') && !!document.querySelector('.launch-line i'); }));
+{ // se mira una captura real: en el centro tiene que haber un objeto de metal claro (platino, no un lienzo vacío) y no puede estar quemado a blanco
   const box = await p.evaluate(() => { const r = document.querySelector('.stage-canvas').getBoundingClientRect(); return { x: r.width * 0.25, y: r.height * 0.3, width: r.width * 0.5, height: r.height * 0.3 }; });
   const png = await p.screenshot({ clip: box }); const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  let gold = 0, white = 0, total = data.length / 3; for (let i = 0; i < data.length; i += 3) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]]; if (r > 90 && r > b * 1.35 && g > b) gold++; if (r > 235 && g > 235 && b > 225) white++; }
-  check('el logo 3D se dibuja de verdad: hay metal dorado en el centro y no está quemado a blanco', gold / total > 0.04 && white / total < 0.02, `dorado ${(100 * gold / total).toFixed(1)} %, blanco ${(100 * white / total).toFixed(1)} %`); }
+  let gold = 0, white = 0, total = data.length / 3; for (let i = 0; i < data.length; i += 3) { const [r, g, b] = [data[i], data[i + 1], data[i + 2]]; if (r > 120 && r < 236 && Math.abs(r - b) < 45 && Math.abs(r - g) < 30) gold++; if (r > 235 && g > 235 && b > 225) white++; }
+  check('el logo 3D se dibuja de verdad: hay metal platino en el centro y no está quemado a blanco', gold / total > 0.04 && white / total < 0.02, `dorado ${(100 * gold / total).toFixed(1)} %, blanco ${(100 * white / total).toFixed(1)} %`); }
 check('usa el idioma del dispositivo (inglés) sin preguntar', (await p.evaluate(() => document.documentElement.lang)) === 'en');
 await p.waitForFunction(() => document.querySelector('.launch.going'), { timeout: 20000, polling: 40 });
 check('al terminar la carga suena UN efecto de sonido (una sola vez)', (await p.evaluate(() => window.__ac)) === 1, String(await p.evaluate(() => window.__ac)));
@@ -38,7 +39,7 @@ check('el logo despega: primero "going", luego "revealing" (la pantalla siguient
 await p.waitForSelector('#a-guest', { timeout: 8000 }); await sleep(900);
 await shot(p, 'T3-cuenta');
 const acc = await text(p, '.intro');
-check('luego pide iniciar sesión, en inglés: Google y correo como "Coming soon" y entrar como invitado', /Sign in to FinAgent/.test(acc) && /Continue with Google/.test(acc) && /Continue with email/.test(acc) && (acc.match(/Coming soon/g) ?? []).length === 2 && /Continue as guest/.test(acc), acc.slice(0, 200));
+check('luego pide iniciar sesión, en inglés: Google ("Coming soon" si el servidor no lo tiene), correo, "Sign in" y entrar como invitado', /Sign in to Fygen/.test(acc) && /Continue with Google/.test(acc) && /Continue with email/.test(acc) && (acc.match(/Coming soon/g) ?? []).length === 1 && /Already have an account\?/.test(acc) && /Continue as guest/.test(acc), acc.slice(0, 260));
 check('los botones que todavía no existen están desactivados (no se promete lo que no anda)', await p.$$eval('.auth-btn', (b) => b.every((x) => x.disabled)));
 check('la pantalla de cuenta es sobria: sin degradés ni destellos de colores', await p.evaluate(() => ![...document.querySelectorAll('.intro *')].some((e) => /gradient/.test(getComputedStyle(e).backgroundImage) && !e.closest('.a-rule'))));
 
@@ -87,15 +88,15 @@ await p.waitForSelector('.tabbar', { timeout: 20000 }); await sleep(600);
 check('al volver a abrir NO repite la introducción y conserva el idioma', !(await has(p, '.intro')) && (await p.evaluate(() => document.documentElement.lang)) === 'pt' && M.apiState.deviceAuths === 1, String(M.apiState.deviceAuths));
 
 // ---- 6) cambiar de idioma desde Ajustes y "Acerca de"
-await tab(p, 'settings'); await sleep(900);
+await tab(p, 'settings'); await sleep(900); await secGo(p, 'look');
 check('en Ajustes está el selector de idioma con el actual', /Idioma/.test(await text(p, '#s-lang')) && /Português/.test(await text(p, '#s-lang')), await text(p, '#s-lang'));
-await click(p, '#s-about'); await p.waitForSelector('.about-sheet .flow', { timeout: 4000 }); await sleep(1400);
+await secGo(p, 'help'); await click(p, '#s-about'); await p.waitForSelector('.about-sheet .flow', { timeout: 4000 }); await sleep(1400);
 const ab = await text(p, '.about-sheet');
 check('"Acerca de" muestra cómo funciona (5 pasos), qué hay detrás, la comparación con una IA sin herramientas, cobertura, privacidad y límites', (await p.$$('.flow-node')).length === 5 && /como funciona/i.test(ab) && /o que há por trás/i.test(ab) && /ia sem ferramentas/i.test(ab) && /cobertura/i.test(ab) && /sua privacidade/i.test(ab) && /limites e aviso legal/i.test(ab), ab.slice(0, 160));
 check('"Acerca de" no promete licencias, respaldo de Google ni tiempo real', !/licen[çc]|respaldad|avalizad|tempo real|todos os mercados/i.test(ab) && /independente do Google/.test(ab));
 await shot(p, 'T6-acerca-de');
 await p.evaluate(() => document.querySelector('.sheet-back').click()); await sleep(450);
-await click(p, '#s-lang'); await sleep(500);
+await secGo(p, 'look'); await click(p, '#s-lang'); await sleep(500);
 await p.evaluate(() => [...document.querySelectorAll('.sheet .act-row')].find((b) => /English/.test(b.textContent))?.click());
 await p.waitForFunction(() => document.querySelector('.tabbar') && document.documentElement.lang === 'en', { timeout: 60000 });   // sobrevive al reinicio de la página
 check('cambiar el idioma desde Ajustes reinicia la app en el idioma elegido (inglés)', (await p.evaluate(() => document.documentElement.lang)) === 'en' && /Markets/.test(await text(p, '.tabbar')) && /Settings/.test(await text(p, '.tabbar')), await text(p, '.tabbar'));

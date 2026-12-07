@@ -77,7 +77,7 @@ describe('puntuación de trampas, en los dos idiomas', () => {
 });
 
 describe('el duelo completo con los modelos falsos', () => {
-  it('distingue a los brazos: FinAgent y la búsqueda aciertan, "a secas" cae en datos viejos y en las trampas', async () => {
+  it('distingue a los brazos: Fygen y la búsqueda aciertan, "a secas" cae en datos viejos y en las trampas', async () => {
     const { rows, summary } = await run();
     expect(rows).toHaveLength(16);
     const get = (arm: string) => summary.arms.find((a) => a.arm === arm)!;
@@ -91,7 +91,7 @@ describe('el duelo completo con los modelos falsos', () => {
   it('el reporte trae las advertencias, la tabla por brazo y la matriz por pregunta', async () => {
     const { rows, summary } = await run({ questions: DUEL_QUESTIONS.slice(0, 6) });
     const md = renderDuelReport(rows, summary, { when: 'hoy', mode: 'prueba', langs: ['es'], modelChain: ['x'], frozen: true });
-    for (const h of ['# Duelo', '## Antes de leer los números', 'no valida por sí sola a FinAgent', 'Datos congelados e inventados', '## Resultado general', '## Pregunta por pregunta', '## Dónde FinAgent NO acertó', '## Ejemplos de cifras incorrectas', '## Cómo leer este reporte']) expect(md).toContain(h);
+    for (const h of ['# Duelo', '## Antes de leer los números', 'no valida por sí sola a Fygen', 'Datos congelados e inventados', '## Resultado general', '## Pregunta por pregunta', '## Dónde Fygen NO acertó', '## Ejemplos de cifras incorrectas', '## Cómo leer este reporte']) expect(md).toContain(h);
     expect(md).toContain('Gemini a secas');
   });
   it('si la búsqueda no está disponible con la clave, se avisa y el duelo sigue con los otros dos brazos', async () => {

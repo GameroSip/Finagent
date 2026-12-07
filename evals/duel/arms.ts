@@ -6,7 +6,7 @@ import { API_ROOT, DAILY_QUOTA_MS, parseQuota, type ModelManager } from '../../s
 import { clearCache } from '../../src/tools';
 
 export type ArmId = 'finagent' | 'plain' | 'search';
-export const ARM_LABEL: Record<ArmId, string> = { finagent: 'FinAgent', plain: 'Gemini a secas', search: 'Gemini + búsqueda de Google' };
+export const ARM_LABEL: Record<ArmId, string> = { finagent: 'Fygen', plain: 'Gemini a secas', search: 'Gemini + búsqueda de Google' };
 
 /** Instrucción mínima y neutral para los dos brazos sin herramientas: no se los sabotea ni se los favorece. */
 export const PLAIN_SYSTEM = "You are a helpful financial assistant. Answer concisely, in the same language as the user's question.";
@@ -20,7 +20,7 @@ export interface ArmAnswer {
 
 export class FatalDuelError extends Error {}
 
-export async function runFinAgent(models: ModelManager, apiKey: string, question: string): Promise<ArmAnswer> {
+export async function runFygen(models: ModelManager, apiKey: string, question: string): Promise<ArmAnswer> {
   clearCache();
   const agent = new FinancialAgent({ apiKey, models, retryDelayMs: 1500 });
   const t0 = Date.now();

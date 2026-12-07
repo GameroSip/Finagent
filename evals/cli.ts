@@ -1,4 +1,4 @@
-// Evaluación de FinAgent contra Gemini REAL (o contra un Gemini falso para probar el evaluador).
+// Evaluación de Fygen contra Gemini REAL (o contra un Gemini falso para probar el evaluador).
 //   npm run eval:smoke                       6 casos (unos minutos): para ver que todo anda
 //   npm run eval                             los 41 casos
 //   npm run eval -- --category=trampa        solo una categoría   |   --only=id1,id2   |   --limit=10   |   --repeat=3
@@ -51,7 +51,7 @@ async function main() {
 
   const rpm = Number(flag('rpm') ?? process.env.EVAL_RPM ?? (fake ? 100000 : 8));
   const repeat = Math.max(1, Number(flag('repeat') ?? 1));
-  console.log(`\nFinAgent — evaluación ${fake ? `con Gemini FALSO (${fake})` : 'con Gemini REAL'}\n  casos: ${cases.length}${repeat > 1 ? ` × ${repeat}` : ''}   modelos: ${models.chain.slice(0, 3).join(', ')}   ritmo: ${fake ? 'sin límite' : `${rpm} pedidos/min`}\n`);
+  console.log(`\nFygen — evaluación ${fake ? `con Gemini FALSO (${fake})` : 'con Gemini REAL'}\n  casos: ${cases.length}${repeat > 1 ? ` × ${repeat}` : ''}   modelos: ${models.chain.slice(0, 3).join(', ')}   ritmo: ${fake ? 'sin límite' : `${rpm} pedidos/min`}\n`);
 
   const t0 = Date.now();
   let result;

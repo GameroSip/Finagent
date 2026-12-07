@@ -46,7 +46,7 @@ jobs:
           node run.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/modo-con-clave.txt
           exit ${PIPESTATUS[0]}
 
-      # La beta: la app compilada con servidor (sin clave de Gemini) contra un servidor de FinAgent simulado, en un Chromium real.
+      # La beta: la app compilada con servidor (sin clave de Gemini) contra un servidor de Fygen simulado, en un Chromium real.
       - name: Pruebas en navegador real (beta con servidor)
         continue-on-error: true
         run: |
@@ -58,7 +58,9 @@ jobs:
           node run-i18n.mjs ../dist-server ../e2e-shots 2>&1 | tee ../e2e-log/idiomas.txt; c=${PIPESTATUS[0]}
           node run-beta.mjs ../dist-server ../e2e-shots 2>&1 | tee ../e2e-log/estadisticas.txt; d=${PIPESTATUS[0]}
           node run-brand.mjs ../dist-server ../e2e-shots 2>&1 | tee ../e2e-log/marca.txt; e=${PIPESTATUS[0]}
-          exit $((a + b + c + d + e))
+          node run-ui2.mjs ../dist-server ../e2e-shots 2>&1 | tee ../e2e-log/ajustes-codigo-chat.txt; f=${PIPESTATUS[0]}
+          node run-accounts.mjs ../dist-server ../e2e-shots 2>&1 | tee ../e2e-log/cuentas.txt; g=${PIPESTATUS[0]}
+          exit $((a + b + c + d + e + f + g))
 
       - name: Publicar capturas de la app
         if: always()
@@ -69,7 +71,7 @@ jobs:
           if-no-files-found: ignore
 
       # Herramientas del gráfico (Fibonacci, sesiones, perfil de volumen…) e íconos de los activos, en un Chromium real.
-      - name: Pruebas en navegador real (gráficos e íconos)
+      - name: Pruebas en navegador real (gráficos, íconos, termómetro, cartera, voz, inicio y notificaciones)
         continue-on-error: true
         run: |
           mkdir -p e2e-log
@@ -77,7 +79,11 @@ jobs:
           node run-charts.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/graficos.txt; a=${PIPESTATUS[0]}
           node run-icons.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/iconos.txt; b=${PIPESTATUS[0]}
           node run-stress.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/termometro.txt; c=${PIPESTATUS[0]}
-          exit $((a + b + c))
+          node run-portfolio.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/cartera.txt; d=${PIPESTATUS[0]}
+          node run-media.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/voz.txt; e=${PIPESTATUS[0]}
+          node run-home.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/inicio-recorrido.txt; f=${PIPESTATUS[0]}
+          node run-notify.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/notificaciones.txt; g=${PIPESTATUS[0]}
+          exit $((a + b + c + d + e + f + g))
 
       - name: Publicar el texto de las pruebas en la rama e2e-reports
         if: always()
@@ -89,7 +95,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           if ! ls e2e-log/*.txt > /dev/null 2>&1; then echo "No hay textos de pruebas para publicar."; exit 0; fi
-          git config --global user.name "FinAgent e2e"
+          git config --global user.name "Fygen e2e"
           git config --global user.email "e2e@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub
@@ -102,14 +108,21 @@ jobs:
       - name: Compilar la web para el APK
         env:
           VITE_API_BASE: ${{ vars.API_BASE }}
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}   # ID de cliente WEB de Google: habilita "Continuar con Google" (ver server/README.md)
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then export VITE_FCM=1; echo "Con push del servidor (Firebase)."; fi
           if [ -n "$VITE_API_BASE" ]; then echo "APK de la BETA: usa el servidor $VITE_API_BASE (sin clave de Gemini)"; else echo "APK de DESARROLLO: pide la clave de Gemini (no hay variable API_BASE)"; fi
           npm run build
 
       - name: Generar proyecto Android
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}   # opcional: con él, el APK recibe los avisos push del servidor (ver server/README.md)
         run: |
+          bash scripts/android-patch.sh prepare
           npx cap add android
           npx cap sync android
+          bash scripts/android-patch.sh patch   # permisos (micrófono, notificaciones), ícono de notificación y Firebase
 
       - name: Ícono y pantalla de inicio
         continue-on-error: true   # si fallara, el APK se compila igual con el ícono por defecto
@@ -136,6 +149,14 @@ jobs:
       - name: Compilar APK (debug)
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+
+      # Muestra con qué certificado quedó firmado el APK (tiene que ser el SHA-1 cargado en el cliente Android de Google Cloud).
+      - name: Firma del APK (SHA-1 para Google)
+        run: |
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AS" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA-1|SHA-256" | head -3
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "^package:" | cut -d' ' -f1-3
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4

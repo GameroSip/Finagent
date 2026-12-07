@@ -7,7 +7,7 @@ export const WISHES: Record<(typeof FEATURES)[number], [string, string]> = {
   calculadora: ['Calculadora de escenarios', 'Ver cuánto podría juntar con distintos aportes, plazos e inflación.'],
   alertas: ['Avisos en el celular', 'Que la app me avise cuando un activo que sigo se mueve mucho o entra en tensión alta.'],
   cuentas: ['Conectar mis cuentas', 'Traer automáticamente lo que tengo en mi broker o banco.'],
-  ejecucion: ['Operar desde FinAgent', 'Comprar o vender desde la app, siempre con mi confirmación.'],
+  ejecucion: ['Operar desde Fygen', 'Comprar o vender desde la app, siempre con mi confirmación.'],
   recomendaciones: ['Recomendaciones personalizadas', 'Que me sugiera qué hacer según mi situación.'],
   tiempo_real: ['Precios en tiempo real', 'Cotizaciones sin demora.'],
 };

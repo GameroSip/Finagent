@@ -8,6 +8,9 @@
   ✔ y no deja crear la cuenta con una contraseña débil 
   ✔ el medidor marca una contraseña fuerte 
   ✔ sin desborde horizontal en AC2-registro-lleno 
+  ✔ al crear la cuenta muestra el código de recuperación una sola vez, sin poder volver atrás 
+  ✔ "Continuar" se habilita recién al confirmar que lo guardó 
+  ✔ sin desborde horizontal en AC2b-codigo-recuperacion 
   ✔ crea la cuenta y pide el código de 6 dígitos mandado a su correo 
   ✔ sin desborde horizontal en AC3-codigo 
   ✔ un código incorrecto muestra el error y cuántos intentos quedan 
@@ -28,7 +31,11 @@
   ✔ con usuario y contraseña vuelve a su cuenta 
   ✔ sin desborde horizontal en AC7-recuperar 
   ✔ recupera la cuenta con el código del correo y una contraseña nueva 
+  ✔ el código de recuperación se acomoda solo en grupos de 4 y en mayúsculas 
+  ✔ sin desborde horizontal en AC8-entrar-con-codigo 
+  ✔ con el código entra, cambia la contraseña y le da un código nuevo para guardar 
+  ✔ …y vuelve a su cuenta 
   ✔ nada se sale de la pantalla en la sección de cuenta 
 
-RESULTADO (cuentas): 31/31 verificaciones OK
+RESULTADO (cuentas): 38/38 verificaciones OK
 ERRORES DE PÁGINA: []

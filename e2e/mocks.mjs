@@ -123,7 +123,7 @@ export function finagentApi(method, path, headers, body) {
   if (method === 'OPTIONS') return { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' }, body: '' };
   if (path === '/health') return j({ ok: true, version: 'mock', tier: 'free', google: false, mail: apiState.mail, accounts: apiState.accountsOn });
   // ---- cuentas con correo (como el servidor real, simplificado)
-  const prof = (a) => ({ username: a.username, name: a.name, country: a.country, email: a.email, emailVerified: a.verified, hasPassword: true, google: false, complete: true });
+  const prof = (a) => ({ username: a.username, name: a.name, country: a.country, email: a.email, emailVerified: a.verified, hasPassword: true, hasRecovery: true, google: false, complete: true });
   const sess = (a) => { const tk = `tok-acc-${a.username}-${++apiState.deviceAuths}`; apiState.tokens.add(tk); apiState.byToken.set(tk, a); return { token: tk, plan: planNow(), tier: 'free', expiresAt: Date.now() + 90 * 86400e3, profile: prof(a) }; };
   const code = () => { apiState.lastCode = String(100000 + Math.floor(Math.random() * 899999)); apiState.mails++; return apiState.mail ? 'sent' : 'off'; };
   if (path === '/v1/auth/register') {
@@ -131,8 +131,8 @@ export function finagentApi(method, path, headers, body) {
     if (apiState.accounts.some((a) => a.email === body.email.toLowerCase())) return j({ error: 'email_taken' }, 409);
     if (apiState.accounts.some((a) => a.username === body.username)) return j({ error: 'username_taken' }, 409);
     const a = { email: body.email.toLowerCase(), password: body.password, username: body.username, name: body.name, country: body.country, verified: false };
-    apiState.accounts.push(a); const mail = code();
-    return j({ ...sess(a), mail });
+    a.recovery = 'K7QM-2X9P-4RTW-8ZNB'; apiState.accounts.push(a); const mail = code();
+    return j({ ...sess(a), mail, recoveryCode: a.recovery });
   }
   if (path === '/v1/auth/login') {
     const a = apiState.accounts.find((x) => (x.email === String(body.login).toLowerCase() || x.username === String(body.login).replace(/^@/, '').toLowerCase()) && x.password === body.password);
@@ -140,6 +140,11 @@ export function finagentApi(method, path, headers, body) {
   }
   if (path.startsWith('/v1/auth/username')) { const u = new URL('https://x' + path).searchParams.get('u'); return j({ available: !apiState.accounts.some((a) => a.username === u) && u !== 'tomado' }); }
   if (path === '/v1/auth/forgot') { if (!apiState.mail) return j({ error: 'mail_off' }, 503); if (apiState.accounts.some((a) => a.email === body.email)) code(); return j({ ok: true }); }
+  if (path === '/v1/auth/recover') {
+    const a = apiState.accounts.find((x) => x.email === String(body.login).toLowerCase() || x.username === String(body.login).replace(/^@/, '').toLowerCase());
+    if (!a || String(body.recoveryCode).toUpperCase().replace(/[^A-Z0-9]/g, '') !== a.recovery.replace(/-/g, '')) return j({ error: 'recovery' }, 401);
+    a.password = body.password; a.recovery = 'N3WC-0D3X-2R4Y-6T8U'; return j({ ...sess(a), recoveryCode: a.recovery });
+  }
   if (path === '/v1/auth/reset') {
     const a = apiState.accounts.find((x) => x.email === body.email);
     if (!a || body.code !== apiState.lastCode) return j({ error: 'code_invalid', attemptsLeft: 4 }, 400);

@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   email TEXT UNIQUE,
   email_verified INTEGER NOT NULL DEFAULT 0,
   pass_hash TEXT,
+  recovery_hash TEXT,
   username TEXT UNIQUE,
   display_name TEXT,
   country TEXT,

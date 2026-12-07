@@ -332,3 +332,9 @@
 .acct-badge.ok { color: var(--up, #4CC38A); background: rgba(76,195,138,.12); } .acct-badge.warn { color: #E7A93A; background: rgba(231,169,58,.13); }
 .acct-cta { display: flex; gap: 8px; margin-top: 12px; } .acct-cta .btn { flex: 1; }
 .slide-hello, .tour-hello { font-size: 13px; font-weight: 700; color: var(--brand-2); letter-spacing: .02em; margin-bottom: 6px; }
+.rc-box { border: 1.5px dashed var(--brand); border-radius: 18px; padding: 22px 12px; text-align: center; background: var(--grad-soft); margin: 4px 0 12px; }
+.rc-code { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 22px; font-weight: 700; letter-spacing: .08em; word-break: break-all; user-select: all; }
+.rc-actions { display: flex; gap: 8px; } .rc-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.rc-ack { display: flex; align-items: center; gap: 10px; margin: 16px 2px 4px; font-weight: 600; font-size: 14.5px; } .rc-ack input { width: 20px; height: 20px; accent-color: var(--brand); }
+.rc-input { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.af-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 16px 0; } .af-or::before, .af-or::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }

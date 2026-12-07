@@ -14,7 +14,7 @@ export interface UserRow { id: string; code: string; device_id: string; plan: Pl
 export interface TurnRow { id: string; user_id: string; created_at: number; calls: number; model: string; ticket: string; refunded: number }
 export interface CallRow { user_id: string; ts: number; model: string; in_tokens: number; out_tokens: number; thoughts: number; cached: number; cost_usd: number }
 
-export interface AccountRow { user_id: string; email: string | null; email_verified: number; pass_hash: string | null; username: string | null; display_name: string | null; country: string | null; google_sub: string | null; epoch: number; created_at: string; updated_at: string }
+export interface AccountRow { user_id: string; email: string | null; email_verified: number; pass_hash: string | null; recovery_hash: string | null; username: string | null; display_name: string | null; country: string | null; google_sub: string | null; epoch: number; created_at: string; updated_at: string }
 export interface CodeRow { user_id: string; kind: string; code_hash: string; email: string; expires_at: number; attempts: number }
 
 export interface EventRow { ts: number; day: string; name: string; props: string | null }
@@ -129,7 +129,7 @@ export class SqlStore implements UsageStore {
   /** Crea o completa el perfil de una cuenta (solo cambia los campos que vienen). */
   async upsertAccount(userId: string, f: Partial<Omit<AccountRow, 'user_id' | 'created_at' | 'updated_at'>>, nowIso: string): Promise<void> {
     if (!(await this.getAccount(userId))) await this.sql.run('INSERT INTO accounts (user_id, created_at, updated_at) VALUES (?, ?, ?)', userId, nowIso, nowIso);
-    const keys = (Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== undefined && ['email', 'email_verified', 'pass_hash', 'username', 'display_name', 'country', 'google_sub', 'epoch'].includes(k));
+    const keys = (Object.keys(f) as Array<keyof typeof f>).filter((k) => f[k] !== undefined && ['email', 'email_verified', 'pass_hash', 'recovery_hash', 'username', 'display_name', 'country', 'google_sub', 'epoch'].includes(k));
     if (!keys.length) return;
     await this.sql.run(`UPDATE accounts SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE user_id = ?`, ...keys.map((k) => f[k]), nowIso, userId);
   }

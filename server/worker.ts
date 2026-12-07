@@ -7,6 +7,9 @@ import { D1Kv, FcmClient, parseServiceAccount, runPushCron } from './push';
 
 // GEMINI_BASE es opcional: solo sirve para apuntar a un Gemini simulado en las pruebas locales (por defecto, el de Google).
 // FCM_SERVICE_ACCOUNT (secreto, opcional): JSON de la cuenta de servicio de Firebase. Sin él, el control periódico no manda nada.
+// Correo por Gmail (GMAIL_USER + GMAIL_APP_PASSWORD): sockets TCP de Workers, cargados solo al mandar un correo.
+const connect = async (host: string, port: number) => { const { connect: c } = await import('cloudflare:sockets'); return c({ hostname: host, port }, { secureTransport: 'on', allowHalfOpen: false }); };
+
 interface WorkerEnv extends Env { DB: D1Like; GEMINI_API_KEY: string; GEMINI_BASE?: string; FCM_SERVICE_ACCOUNT?: string; PUSH_DOLAR_PCT?: string }
 
 let currentKey = '';
@@ -24,7 +27,7 @@ export default {
   async fetch(req: Request, env: WorkerEnv): Promise<Response> {
     currentKey = env.GEMINI_API_KEY;
     currentBase = env.GEMINI_BASE ?? 'https://generativelanguage.googleapis.com/v1beta';
-    return createApp({ store: new SqlStore(new D1Sql(env.DB)), env, router, version: '0.16.0' })(req);
+    return createApp({ store: new SqlStore(new D1Sql(env.DB)), env, router, version: '0.17.0', connect })(req);
   },
   // Cron Trigger (wrangler.toml → [triggers]): avisos push por tópicos (dólar, miedo y codicia, resumen diario).
   async scheduled(_event: unknown, env: WorkerEnv, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {

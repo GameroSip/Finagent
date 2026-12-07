@@ -1,6 +1,6 @@
 // Perfil de la cuenta guardado en el teléfono (usuario, nombre, país): lo usan el saludo, el recorrido y el asistente para llamarte por tu nombre.
 // Sin dependencias para que lo puedan importar el agente, las vistas y el cliente del servidor.
-export interface AccountProfile { username: string | null; name: string | null; country: string | null; email: string | null; emailVerified: boolean; hasPassword: boolean; google: boolean; complete: boolean }
+export interface AccountProfile { username: string | null; name: string | null; country: string | null; email: string | null; emailVerified: boolean; hasPassword: boolean; hasRecovery?: boolean; google: boolean; complete: boolean }
 const KEY = 'finagent.account.v1';
 const listeners = new Set<() => void>();
 export function getAccountProfile(): AccountProfile | null {

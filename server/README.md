@@ -66,12 +66,18 @@ Registro con correo, usuario, nombre y nacionalidad; inicio de sesión con corre
 
 1. **Migración** (una vez): `npx wrangler d1 migrations apply finagent --remote` (aplica `0004_accounts.sql`).
 2. **Secreto de contraseñas** (recomendado): `npx wrangler secret put PASSWORD_PEPPER` con una cadena larga al azar. Si no está, se usa `JWT_SECRET`. **No se cambia una vez que hay cuentas** (las contraseñas guardadas dejarían de servir).
-3. **Correo con Resend** (opcional, pero sin él no hay verificación ni recuperación):
+3. **Correo gratis con Gmail** (recomendado para empezar; llega a cualquier dirección, hasta 500 por día):
+   - Creá una cuenta de Gmail para la app (p. ej. `finagent.app@gmail.com`) y activá la verificación en dos pasos.
+   - En myaccount.google.com/apppasswords generá una "contraseña de aplicación" (16 letras).
+   - GitHub → Settings → Secrets and variables → Actions: variable `GMAIL_USER` (la dirección) y secreto `GMAIL_APP_PASSWORD`. El workflow los carga.
+   - No cambies la contraseña de esa cuenta: Google revoca las contraseñas de aplicación al cambiarla.
+   - Además, al registrarse cada persona recibe un **código de recuperación** (se muestra una sola vez) para entrar si olvida la contraseña aunque el correo no llegue.
+4. **Correo con Resend** (alternativa, cuando haya dominio propio; si están los dos, se usa Gmail):
    - Creá la cuenta en resend.com y una API key con permiso "Sending access": `npx wrangler secret put RESEND_API_KEY`.
    - `MAIL_FROM` (variable, no secreta): por ejemplo `FinAgent <hola@tudominio.com>`.
    - **Sin un dominio propio verificado en Resend, solo se puede mandar a la dirección con la que creaste la cuenta de Resend** (remitente `onboarding@resend.dev`). Sirve para probar vos; para la beta hace falta un dominio (registros DNS SPF y DKIM que Resend te indica).
    - Plan gratis de Resend: 100 correos por día y 3.000 por mes.
-4. Con `RESEND_API_KEY` y `MAIL_FROM`, `/health` informa `mail: true` y la app muestra los pasos de verificación y "¿Olvidaste tu contraseña?".
+5. Con Gmail o Resend configurado, `/health` informa `mail: true` y la app muestra los pasos de verificación y "¿Olvidaste tu contraseña?".
 
 Contraseñas: PBKDF2-SHA256 con sal propia y la "pimienta" del servidor, 50.000 rondas por defecto (el plan gratis de Workers da 10 ms de procesador por pedido). Con Workers pago se puede subir con `PBKDF2_ITER`; las contraseñas viejas se actualizan solas al iniciar sesión. Cambiar o recuperar la contraseña cierra todas las demás sesiones. Límites: 30 registros y 30 inicios de sesión por IP y hora, bloqueo de la cuenta 1 hora tras 8 contraseñas incorrectas, 3 reenvíos de código por hora.
 

@@ -11,6 +11,8 @@ import { googleJwks, verifyGoogleIdToken, type JwksFetcher } from './google';
 import { computeMetrics, METRIC_EVENT_NAMES, addDays } from './metrics';
 import { cleanEvent, FEATURES, FEEDBACK_KINDS } from '../src/telemetry';
 import type { AccountRow, SqlStore, UserRow } from './store';
+import { newRecoveryCode, normRecovery, recoveryHash } from './accounts';
+import { gmailMailer, type Connect } from './smtp';
 import { checkEmail, cleanProfile, CODE_MAX_ATTEMPTS, CODE_TTL_MS, codeHash, codeMail, DEFAULT_ITER, hashPassword, needsRehash, newMailCode, passwordIssue, profileOf, resendMailer, verifyPassword, type Mailer } from './accounts';
 import { normUsername, usernameIssue } from '../src/countries';
 
@@ -28,8 +30,10 @@ export interface Env {
   MAIL_FROM?: string;               // remitente, p. ej. "FinAgent <hola@tudominio.com>" (sin dominio propio verificado, Resend solo entrega a tu propia dirección)
   PASSWORD_PEPPER?: string;         // secreto extra para las contraseñas (si falta se usa JWT_SECRET); no se cambia una vez que hay cuentas
   PBKDF2_ITER?: string;             // rondas de PBKDF2 (por defecto 50.000; con Workers pago se puede subir)
+  GMAIL_USER?: string;              // cuenta de Gmail que manda los códigos (gratis, hasta 500 por día). Tiene prioridad sobre Resend
+  GMAIL_APP_PASSWORD?: string;      // contraseña de aplicación de esa cuenta (16 letras; requiere verificación en dos pasos)
 }
-export interface Deps { store: SqlStore; env: Env; router: ModelRouter; now?: () => Date; tz?: string; version?: string; jwks?: JwksFetcher; mailer?: Mailer | null }
+export interface Deps { store: SqlStore; env: Env; router: ModelRouter; now?: () => Date; tz?: string; version?: string; jwks?: JwksFetcher; mailer?: Mailer | null; /** sockets TCP (Workers) para mandar por Gmail */ connect?: Connect }
 
 const TOKEN_TTL_SEC = 90 * 24 * 3600;     // la sesión dura 90 días
 const TURN_TTL_MS = 10 * 60_000;          // una respuesta tiene 10 minutos para completarse
@@ -165,7 +169,9 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
   // ------------------------------------------------------------------ cuentas con correo y contraseña
   const pepper = () => env.PASSWORD_PEPPER || env.JWT_SECRET;
   const iterations = () => Math.min(Math.max(num(env.PBKDF2_ITER, DEFAULT_ITER), 10_000), 600_000);
-  const mailer: Mailer | null = d.mailer !== undefined ? d.mailer : env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM) : null;
+  const mailer: Mailer | null = d.mailer !== undefined ? d.mailer
+    : env.GMAIL_USER && env.GMAIL_APP_PASSWORD && d.connect ? gmailMailer(env.GMAIL_USER, env.GMAIL_APP_PASSWORD, d.connect)
+    : env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM) : null;
   const hourKey = () => Math.floor(now().getTime() / 3_600_000);
   /** Límite por hora: true si todavía hay lugar. */
   const allow = async (key: string, max: number) => await store.incr(`rl:${key}:${hourKey()}`, 1) <= max;
@@ -218,11 +224,12 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
       user = { id, code: `email:${id}`, device_id: '-', plan: 'free', created_at: now().toISOString(), disabled: 0, plan_code: null };
       await store.createUser(user); await store.incr(`new:all:${dt.day}`, 1); await store.incr(`new:ip:${ip}:${dt.day}`, 1);
     }
-    await store.upsertAccount(user.id, { ...prof, email, email_verified: 0, pass_hash: await hashPassword(password, pepper(), iterations()), epoch: 0 }, now().toISOString());
+    const recoveryCode = newRecoveryCode();
+    await store.upsertAccount(user.id, { ...prof, email, email_verified: 0, pass_hash: await hashPassword(password, pepper(), iterations()), recovery_hash: await recoveryHash(recoveryCode, pepper()), epoch: 0 }, now().toISOString());
     const account = (await store.getAccount(user.id))!;
     const mail = await sendCode(user, account, 'verify', langOf(b));
     await stat('register');
-    return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user), mail });
+    return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user), mail, recoveryCode });
   }
 
   /** Iniciar sesión con correo o usuario y contraseña. El error es el mismo exista o no la cuenta. */
@@ -240,6 +247,37 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     if (user.disabled) return json(403, { error: 'disabled' });
     if (needsRehash(account.pass_hash!, iterations())) await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()) }, now().toISOString());
     return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user) });
+  }
+
+  /** Entrar sin correo: correo o usuario + código de recuperación + contraseña nueva. Da un código de recuperación nuevo (el viejo deja de servir). */
+  async function recoverWithCode(req: Request): Promise<Response> {
+    const ip = clientIp(req);
+    if (!(await allow(`recover:${ip}`, 10))) return tooMany();
+    const b = await readJson(req), id = String(b.login ?? '').trim(), password = String(b.password ?? '');
+    const pw = passwordIssue(password); if (pw) return json(400, { error: `password_${pw}` });
+    const account = /^[^@]+@/.test(id) ? await store.accountByEmail(checkEmail(id) ?? '') : await store.accountByUsername(normUsername(id));
+    if (account && (await store.peek(`rl:loginfail:${account.user_id}:${hourKey()}`)) >= 8) return json(429, { error: 'locked', retryAfterSec: 3600 - Math.floor(now().getTime() / 1000) % 3600 });
+    const given = normRecovery(b.recoveryCode);
+    const ok = !!account?.recovery_hash && given.length === 16 && timingSafeEqual(await recoveryHash(given, pepper()), account.recovery_hash);
+    if (!ok || !account) { if (account) await store.incr(`rl:loginfail:${account.user_id}:${hourKey()}`, 1); return json(401, { error: 'recovery' }); }
+    const user = await store.getUser(account.user_id);
+    if (!user) return json(401, { error: 'recovery' });
+    if (user.disabled) return json(403, { error: 'disabled' });
+    const recoveryCode = newRecoveryCode();
+    await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()), recovery_hash: await recoveryHash(recoveryCode, pepper()), epoch: account.epoch + 1 }, now().toISOString());
+    const fresh = (await store.getAccount(user.id))!;
+    return json(200, { ...(await sessionBody(user, fresh)), profile: profileOf(fresh, user), recoveryCode });
+  }
+  /** Generar un código de recuperación nuevo (pide la contraseña). */
+  async function newRecovery(req: Request): Promise<Response> {
+    const { user } = await authUser(req);
+    if (!(await allow(`rcnew:${user.id}`, 5))) return tooMany();
+    const account = await store.getAccount(user.id);
+    if (!account?.pass_hash) return json(400, { error: 'no_password' });
+    if (!(await verifyPassword(String((await readJson(req)).password ?? ''), account.pass_hash, pepper()))) return json(401, { error: 'current' });
+    const recoveryCode = newRecoveryCode();
+    await store.upsertAccount(user.id, { recovery_hash: await recoveryHash(recoveryCode, pepper()) }, now().toISOString());
+    return json(200, { recoveryCode, profile: profileOf(await store.getAccount(user.id), user) });
   }
 
   async function verifyEmail(req: Request): Promise<Response> {
@@ -540,6 +578,8 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
         case 'POST /v1/auth/verify/resend': return await resendVerify(req);
         case 'POST /v1/auth/forgot': return await forgot(req);
         case 'POST /v1/auth/reset': return await reset(req);
+        case 'POST /v1/auth/recover': return await recoverWithCode(req);
+        case 'POST /v1/auth/recovery-code': return await newRecovery(req);
         case 'POST /v1/auth/password': return await changePassword(req);
         case 'GET /v1/auth/username': return await usernameAvailable(req, url);
         case 'GET /v1/profile': return await getProfile(req);

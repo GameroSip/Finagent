@@ -173,3 +173,40 @@ describe('Google y las cuentas con perfil', () => {
     expect(g.json.profile.username).toBeNull();
   });
 });
+
+describe('código de recuperación (entrar sin correo)', () => {
+  it('se da al registrarse, una sola vez, y no se guarda en texto', async () => {
+    const s = await makeServer(), r = await s.call('POST', '/v1/auth/register', { body: REG });
+    expect(r.json.recoveryCode).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+    expect(r.json.profile.hasRecovery).toBe(true);
+    expect(JSON.stringify(await (s.store as any).sql.all('SELECT * FROM accounts'))).not.toContain(r.json.recoveryCode.replace(/-/g, ''));
+    expect((await s.call('GET', '/v1/profile', { token: r.json.token })).json.recoveryCode).toBeUndefined();
+  });
+  it('con el código (escrito en minúsculas y sin guiones) entra, cambia la contraseña, cierra sesiones viejas y da un código nuevo', async () => {
+    const s = await makeServer({ mail: false }), r = await s.call('POST', '/v1/auth/register', { body: REG }), code = r.json.recoveryCode as string;
+    const done = await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: code.toLowerCase().replace(/-/g, ' '), password: 'nueva-clave-5' } });
+    expect(done.status).toBe(200); expect(done.json.recoveryCode).not.toBe(code);
+    expect((await s.call('GET', '/v1/me', { token: r.json.token })).status).toBe(401);
+    expect((await s.call('POST', '/v1/auth/login', { body: { login: 'matias@ejemplo.com', password: 'nueva-clave-5' } })).status).toBe(200);
+    const again = await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: code, password: 'otra-clave-6' } });
+    expect(again.status).toBe(401); expect(again.json.error).toBe('recovery');   // el código viejo ya no sirve
+  });
+  it('un código equivocado no entra, responde igual exista o no la cuenta, y bloquea tras varios intentos', async () => {
+    const s = await makeServer(), r = await s.call('POST', '/v1/auth/register', { body: REG });
+    const bad = (login: string) => s.call('POST', '/v1/auth/recover', { body: { login, recoveryCode: 'AAAA-BBBB-CCCC-DDDD', password: 'nueva-clave-5' } });
+    const a = await bad('mati.inversor'), b = await bad('nadie');
+    expect(a.status).toBe(401); expect(a.json).toEqual(b.json);
+    for (let i = 0; i < 8; i++) await bad('mati.inversor');
+    s.advance(0);
+    const locked = await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: r.json.recoveryCode, password: 'nueva-clave-5' } });
+    expect(locked.status).toBe(429);
+  });
+  it('se puede generar uno nuevo desde la cuenta, con la contraseña', async () => {
+    const s = await makeServer(), r = await s.call('POST', '/v1/auth/register', { body: REG });
+    expect((await s.call('POST', '/v1/auth/recovery-code', { token: r.json.token, body: { password: 'mala-1234' } })).json.error).toBe('current');
+    const n = await s.call('POST', '/v1/auth/recovery-code', { token: r.json.token, body: { password: REG.password } });
+    expect(n.status).toBe(200); expect(n.json.recoveryCode).not.toBe(r.json.recoveryCode);
+    expect((await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: r.json.recoveryCode, password: 'nueva-clave-5' } })).status).toBe(401);
+    expect((await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: n.json.recoveryCode, password: 'nueva-clave-5' } })).status).toBe(200);
+  });
+});

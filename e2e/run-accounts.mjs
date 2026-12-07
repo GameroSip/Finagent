@@ -29,6 +29,11 @@ await type(p, '#f-pass', 'Clave-segura-24'); await sleep(200);
 check('el medidor marca una contraseña fuerte', (await p.$eval('#f-pass-bar', (e) => e.dataset.s)) === '3');
 await shot(p, 'AC2-registro-lleno');
 await click(p, '#af-go');
+await p.waitForSelector('#rc-code', { timeout: 6000 }); await sleep(500);
+check('al crear la cuenta muestra el código de recuperación una sola vez, sin poder volver atrás', (await text(p, '#rc-code')) === 'K7QM-2X9P-4RTW-8ZNB' && (await p.$eval('[data-back]', (b) => getComputedStyle(b).visibility)) === 'hidden');
+check('"Continuar" se habilita recién al confirmar que lo guardó', await p.$eval('#af-go', (b) => b.disabled));
+await shot(p, 'AC2b-codigo-recuperacion');
+await click(p, '#rc-ok'); await p.$eval('#rc-ok', (e) => e.dispatchEvent(new Event('change'))); await sleep(200); await click(p, '#af-go');
 await p.waitForSelector('#f-code', { timeout: 6000 }); await sleep(500);
 check('crea la cuenta y pide el código de 6 dígitos mandado a su correo', M.apiState.accounts.length === 1 && /matias@ejemplo.com/.test(await text(p, '.af-sub')) && M.apiState.mails === 1);
 await shot(p, 'AC3-codigo');
@@ -78,6 +83,18 @@ await type(p, '#f-email', 'matias@ejemplo.com'); await click(p, '#af-go'); await
 await shot(p, 'AC7-recuperar');
 await p.type('#f-code', M.apiState.lastCode); await type(p, '#f-pass', 'Nueva-clave-77'); await click(p, '#af-go'); await sleep(1300);
 check('recupera la cuenta con el código del correo y una contraseña nueva', M.apiState.accounts[0].password === 'Nueva-clave-77' && /@mati.inversor/.test(await text(p, '.acct-card')));
+// entrar con el código de recuperación (sin correo)
+await click(p, '#s-acc-logout'); await p.waitForSelector('.sheet [data-r="1"]', { timeout: 3000 }); await sleep(300); await click(p, '.sheet [data-r="1"]'); await sleep(1200);
+await click(p, '#s-acc-login'); await p.waitForSelector('#f-login', { timeout: 5000 }); await sleep(300);
+await click(p, '.af-forgot'); await p.waitForSelector('[data-go="recover"]', { timeout: 4000 }); await sleep(300);
+await click(p, '[data-go="recover"]'); await p.waitForSelector('#f-rc', { timeout: 4000 }); await sleep(300);
+await type(p, '#f-login', 'mati.inversor'); await p.type('#f-rc', 'k7qm2x9p4rtw8znb'); await sleep(100);
+check('el código de recuperación se acomoda solo en grupos de 4 y en mayúsculas', (await p.$eval('#f-rc', (e) => e.value)) === 'K7QM-2X9P-4RTW-8ZNB', await p.$eval('#f-rc', (e) => e.value));
+await type(p, '#f-pass', 'Desde-codigo-9'); await shot(p, 'AC8-entrar-con-codigo'); await click(p, '#af-go');
+await p.waitForSelector('#rc-code', { timeout: 6000 }); await sleep(400);
+check('con el código entra, cambia la contraseña y le da un código nuevo para guardar', M.apiState.accounts[0].password === 'Desde-codigo-9' && (await text(p, '#rc-code')) === 'N3WC-0D3X-2R4Y-6T8U');
+await click(p, '#rc-ok'); await p.$eval('#rc-ok', (e) => e.dispatchEvent(new Event('change'))); await sleep(200); await click(p, '#af-go'); await sleep(1000);
+check('…y vuelve a su cuenta', /@mati.inversor/.test(await text(p, '.acct-card')) && !(await p.$('.auth-flow')));
 const over = await p.evaluate(() => [...document.querySelectorAll('.view.active *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 0.5; }).length);
 check('nada se sale de la pantalla en la sección de cuenta', over === 0, String(over));
 

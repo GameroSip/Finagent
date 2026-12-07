@@ -41,6 +41,16 @@ export const CODE_MAX_ATTEMPTS = 5;
 export const newMailCode = (): string => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
 export const codeHash = async (code: string, secret: string, userId: string, kind: string) => b64(await hmacBytes(secret, `${kind}:${userId}:${code}`));
 
+// ------------------------------------------------------------------ código de recuperación (para entrar sin correo)
+/** 16 caracteres sin letras que se confundan (≈ 80 bits), en grupos de 4: "7KQ2-M9X3-…". Se muestra una sola vez. */
+const RC_ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export function newRecoveryCode(): string {
+  const r = crypto.getRandomValues(new Uint8Array(16));
+  return [...r].map((b) => RC_ALPHA[b % RC_ALPHA.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+export const normRecovery = (c: unknown) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+export const recoveryHash = async (code: string, pepper: string) => b64(await hmacBytes(pepper, `recovery:${normRecovery(code)}`));
+
 // ------------------------------------------------------------------ correo
 export interface Mail { to: string; subject: string; text: string; html: string }
 export interface Mailer { send(m: Mail): Promise<boolean> }
@@ -78,10 +88,10 @@ export function codeMail(kind: 'verify' | 'reset', to: string, code: string, nam
 }
 
 // ------------------------------------------------------------------ perfil que ve la app
-export interface Profile { username: string | null; name: string | null; country: string | null; email: string | null; emailVerified: boolean; hasPassword: boolean; google: boolean; complete: boolean }
+export interface Profile { username: string | null; name: string | null; country: string | null; email: string | null; emailVerified: boolean; hasPassword: boolean; hasRecovery: boolean; google: boolean; complete: boolean }
 export const profileOf = (a: AccountRow | null, u: UserRow): Profile => ({
   username: a?.username ?? null, name: a?.display_name ?? null, country: a?.country ?? null, email: a?.email ?? null, emailVerified: !!a?.email_verified,
-  hasPassword: !!a?.pass_hash, google: u.code.startsWith('google:') || !!a?.google_sub, complete: !!(a?.username && a?.display_name),
+  hasPassword: !!a?.pass_hash, hasRecovery: !!a?.recovery_hash, google: u.code.startsWith('google:') || !!a?.google_sub, complete: !!(a?.username && a?.display_name),
 });
 
 /** Valida los campos de perfil que vengan (los que no vienen no se tocan). Devuelve el primer error o los valores limpios. */

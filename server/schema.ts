@@ -82,12 +82,14 @@ CREATE INDEX IF NOT EXISTS idx_feedback_ts ON feedback (ts);
 `;
 // Cuentas con perfil (migración 0004): correo y contraseña, usuario, nombre y país. Las cuentas automáticas y las de Google siguen en `users`;
 // esta tabla agrega el perfil. La contraseña se guarda como PBKDF2-SHA256 con sal propia y una "pimienta" secreta del servidor (nunca en texto).
+// `recovery_hash`: el código de recuperación (se muestra una sola vez; sirve para entrar sin correo), guardado con HMAC y la pimienta.
 // `epoch` sube al cambiar o recuperar la contraseña: invalida todas las sesiones anteriores. Los códigos de correo se guardan con hash, no en texto.
 export const SCHEMA_V4 = `CREATE TABLE IF NOT EXISTS accounts (
   user_id TEXT PRIMARY KEY,
   email TEXT UNIQUE,
   email_verified INTEGER NOT NULL DEFAULT 0,
   pass_hash TEXT,
+  recovery_hash TEXT,
   username TEXT UNIQUE,
   display_name TEXT,
   country TEXT,

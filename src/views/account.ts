@@ -2,13 +2,16 @@
 // Se abren a pantalla completa (encima de todo) y se cierran con la flecha o con el botón atrás de Android.
 import { COUNTRIES, countryName, flag, isEmail, normEmail, normUsername, passwordIssue, usernameIssue } from '../countries';
 import { getLang, t } from '../i18n';
+import { newRecoveryCode, recoverWithCode } from '../server';
+import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
 import { AccountError, accountMessage, changePassword, forgotPassword, loginAccount, mailAvailable, registerAccount, resendVerification, resetPassword, updateProfile, usernameAvailable, verifyEmailCode, type AccountProfile } from '../server';
 import { $, esc, h, toast } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { markSvg } from '../ui/logo';
 import { openSheet } from '../ui/sheet';
 
-type Screen = 'register' | 'login' | 'verify' | 'forgot' | 'reset' | 'complete' | 'edit' | 'password';
+type Screen = 'register' | 'login' | 'verify' | 'forgot' | 'reset' | 'recover' | 'recovery-show' | 'recovery-new' | 'complete' | 'edit' | 'password';
 export interface AuthOpts { start: Screen; onDone?: (p: AccountProfile | null) => void; suggestName?: string; profile?: AccountProfile | null }
 
 const guessCountry = (): string => { try { const r = new Intl.Locale(navigator.language).maximize().region; return r && COUNTRIES.includes(r) ? r : 'AR'; } catch { return 'AR'; } };
@@ -27,7 +30,7 @@ function strength(p: string): 0 | 1 | 2 | 3 {
 
 export function openAuth(o: AuthOpts): () => void {
   const root = h('div', { class: 'auth-flow' });
-  let email = '', screen: Screen = o.start, closed = false;
+  let email = '', screen: Screen = o.start, closed = false, recovery = '', afterRecovery: () => void = () => finish(null), lastProfile: AccountProfile | null = null;
   const close = openSheet(root, () => { closed = true; });
   root.parentElement?.classList.add('sheet-full');
   const finish = (p: AccountProfile | null) => { if (!closed) close(); o.onDone?.(p); };
@@ -93,8 +96,9 @@ export function openAuth(o: AuthOpts): () => void {
           const p = readProfile(), em = normEmail($<HTMLInputElement>('#f-email', root).value), pw = $<HTMLInputElement>('#f-pass', root).value;
           const bad = checkProfile(p) ?? (!isEmail(em) ? new AccountError('email') : passwordIssue(pw) ? new AccountError(`password_${passwordIssue(pw)}` as never) : null);
           if (bad) throw bad;
-          const r = await registerAccount({ ...p, email: em, password: pw }); email = em;
-          if (r.mail === 'sent') go('verify'); else { toast(t('¡Listo, {name}! Tu cuenta está creada.', { name: p.name.split(' ')[0] })); finish(r.profile); }
+          const r = await registerAccount({ ...p, email: em, password: pw }); email = em; lastProfile = r.profile;
+          const next = () => { if (r.mail === 'sent') go('verify'); else { toast(t('¡Listo, {name}! Tu cuenta está creada.', { name: p.name.split(' ')[0] })); finish(r.profile); } };
+          if (r.recoveryCode) { recovery = r.recoveryCode; afterRecovery = next; go('recovery-show'); } else next();
         }); };
         break;
       }
@@ -134,8 +138,10 @@ export function openAuth(o: AuthOpts): () => void {
       case 'forgot': {
         frame(t('Recuperá tu cuenta'), t('Escribí el correo de tu cuenta y te mandamos un código para crear una contraseña nueva.'), `<form id="af-form" novalidate>
           ${field('f-email', 'Correo', `<input id="f-email" type="email" autocomplete="email" autocapitalize="none" inputmode="email" maxlength="254" value="${esc(email)}">`)}
-          <button class="btn btn-primary btn-block af-main" id="af-go">${esc(t('Mandarme el código'))}</button></form>`, 'login');
-        if (!mailAvailable()) err(t('El envío de correos todavía no está activo.'));
+          <button class="btn btn-primary btn-block af-main" id="af-go">${esc(t('Mandarme el código'))}</button></form>
+          <div class="af-or"><span>${esc(t('o'))}</span></div>
+          <button class="btn btn-ghost btn-block" data-go="recover">${icon('keyRound', 16)} ${esc(t('Tengo mi código de recuperación'))}</button>`, 'login');
+        if (!mailAvailable()) { go('recover'); return; }
         $('#af-form', root).onsubmit = (e) => { e.preventDefault(); void busy($<HTMLButtonElement>('#af-go', root), async () => {
           const em = normEmail($<HTMLInputElement>('#f-email', root).value); if (!isEmail(em)) throw new AccountError('email');
           await forgotPassword(em); email = em; go('reset');
@@ -153,6 +159,49 @@ export function openAuth(o: AuthOpts): () => void {
         $('#af-form', root).onsubmit = (e) => { e.preventDefault(); void busy($<HTMLButtonElement>('#af-go', root), async () => {
           const pw = $<HTMLInputElement>('#f-pass', root).value; if (passwordIssue(pw)) throw new AccountError(`password_${passwordIssue(pw)}` as never);
           const p = await resetPassword(email, code.value, pw); toast(t('Contraseña actualizada')); finish(p);
+        }); };
+        break;
+      }
+      case 'recovery-show': {
+        frame(t('Guardá tu código de recuperación'), t('Si algún día olvidás la contraseña y no te llega el correo, con este código volvés a entrar. Se muestra una sola vez.'), `
+          <div class="rc-box" data-notrans><span class="rc-code" id="rc-code">${esc(recovery)}</span></div>
+          <div class="rc-actions"><button class="btn btn-ghost" id="rc-copy">${icon('copy', 16)} ${esc(t('Copiar'))}</button>${Capacitor.isNativePlatform() ? `<button class="btn btn-ghost" id="rc-share">${icon('arrowUpRight', 16)} ${esc(t('Guardar o enviar'))}</button>` : ''}</div>
+          <p class="af-legal" style="text-align:left">${esc(t('Guardalo fuera de este teléfono (en tus notas, en un gestor de contraseñas o en papel). Nadie de FinAgent te lo va a pedir.'))}</p>
+          <label class="rc-ack"><input type="checkbox" id="rc-ok"> <span>${esc(t('Ya lo guardé'))}</span></label>
+          <button class="btn btn-primary btn-block af-main" id="af-go" disabled>${esc(t('Continuar'))}</button>`);
+        root.querySelector<HTMLElement>('[data-back]')!.style.visibility = 'hidden';   // no se puede volver: el código no se muestra de nuevo
+        const ok = $<HTMLInputElement>('#rc-ok', root), goBtn = $<HTMLButtonElement>('#af-go', root);
+        ok.onchange = () => { goBtn.disabled = !ok.checked; };
+        $('#rc-copy', root).onclick = async () => { try { await navigator.clipboard.writeText(recovery); toast(t('Código copiado')); } catch { toast(t('No pude copiarlo: anotalo a mano.')); } };
+        root.querySelector<HTMLElement>('#rc-share')?.addEventListener('click', () => void Share.share({ title: 'FinAgent', text: t('Mi código de recuperación de FinAgent: {code}', { code: recovery }), dialogTitle: t('Guardar o enviar') }).catch(() => {}));
+        goBtn.onclick = () => afterRecovery();
+        break;
+      }
+      case 'recover': {
+        frame(t('Entrá con tu código de recuperación'), t('El que te mostramos al crear la cuenta. Después elegís una contraseña nueva.'), `<form id="af-form" novalidate>
+          ${field('f-login', 'Correo o usuario', `<input id="f-login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" value="${esc(email)}">`)}
+          ${field('f-rc', 'Código de recuperación', `<input id="f-rc" class="rc-input" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="19" placeholder="XXXX-XXXX-XXXX-XXXX">`)}
+          ${field('f-pass', 'Contraseña nueva', pwInput('f-pass', 'new-password') + '<span class="af-meter" id="f-pass-bar" data-s="0"><i></i><i></i><i></i></span>', esc(t('Mínimo 8 caracteres, con letras y números.')))}
+          <button class="btn btn-primary btn-block af-main" id="af-go">${esc(t('Entrar'))}</button></form>
+          <p class="af-legal">${esc(t('¿Lo perdiste? Si tu correo está verificado, también podés entrar con Google usando ese mismo correo.'))}</p>`, mailAvailable() ? 'forgot' : 'login');
+        bindStrength('f-pass');
+        const rc = $<HTMLInputElement>('#f-rc', root);
+        rc.oninput = () => { const v = rc.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16); rc.value = v.replace(/(.{4})(?=.)/g, '$1-'); };
+        $('#af-form', root).onsubmit = (e) => { e.preventDefault(); void busy($<HTMLButtonElement>('#af-go', root), async () => {
+          const l = $<HTMLInputElement>('#f-login', root).value.trim(), pw = $<HTMLInputElement>('#f-pass', root).value;
+          if (!l || rc.value.replace(/-/g, '').length !== 16) throw new AccountError('recovery');
+          if (passwordIssue(pw)) throw new AccountError(`password_${passwordIssue(pw)}` as never);
+          const r = await recoverWithCode(l, rc.value, pw);
+          toast(t('Contraseña actualizada')); recovery = r.recoveryCode; afterRecovery = () => finish(r.profile); go('recovery-show');
+        }); };
+        break;
+      }
+      case 'recovery-new': {
+        frame(t('Código de recuperación nuevo'), t('Escribí tu contraseña para generar un código nuevo. El anterior deja de servir.'), `<form id="af-form" novalidate>
+          ${field('f-cur', 'Contraseña actual', pwInput('f-cur', 'current-password'))}
+          <button class="btn btn-primary btn-block af-main" id="af-go">${esc(t('Generar código'))}</button></form>`);
+        $('#af-form', root).onsubmit = (e) => { e.preventDefault(); void busy($<HTMLButtonElement>('#af-go', root), async () => {
+          recovery = await newRecoveryCode($<HTMLInputElement>('#f-cur', root).value); afterRecovery = () => finish(o.profile ?? null); go('recovery-show');
         }); };
         break;
       }
@@ -184,7 +233,7 @@ export function openAuth(o: AuthOpts): () => void {
         break;
       }
     }
-    void screen;
+    void screen; void lastProfile;
   }
   go(o.start);
   return close;

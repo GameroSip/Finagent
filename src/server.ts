@@ -172,7 +172,7 @@ export async function fetchMe(): Promise<QuotaInfo> {
 // ------------------------------------------------------------------ cuentas con correo y contraseña, perfil
 export type AccountErrorCode = 'email' | 'email_taken' | 'username_taken' | 'username_length' | 'username_chars' | 'username_reserved' | 'name' | 'country'
   | 'password_short' | 'password_long' | 'password_weak' | 'password_common' | 'credentials' | 'locked' | 'current' | 'code_invalid' | 'code_expired' | 'code_locked' | 'code_missing'
-  | 'mail_off' | 'no_email' | 'rate' | 'disabled' | 'network' | 'other';
+  | 'mail_off' | 'no_email' | 'recovery' | 'no_password' | 'rate' | 'disabled' | 'network' | 'other';
 export class AccountError extends Error { constructor(public code: AccountErrorCode, public attemptsLeft?: number) { super(code); this.name = 'AccountError'; } }
 export function accountMessage(e: AccountError): string {
   const M: Record<AccountErrorCode, string> = {
@@ -186,13 +186,14 @@ export function accountMessage(e: AccountError): string {
     current: 'La contraseña actual no es correcta.', code_invalid: 'El código no es correcto.', code_expired: 'El código venció. Pedí uno nuevo.',
     code_locked: 'Demasiados intentos con ese código. Pedí uno nuevo.', code_missing: 'No hay un código pendiente. Pedí uno nuevo.',
     mail_off: 'El envío de correos todavía no está activo.', no_email: 'Tu cuenta no tiene un correo asociado.',
+    recovery: 'El usuario o el código de recuperación no coinciden.', no_password: 'Tu cuenta entra con Google: no necesita código de recuperación.',
     rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', disabled: 'Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.',
     network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.', other: 'Algo salió mal. Intentá de nuevo en un momento.',
   };
   const base = t(M[e.code]);
   return e.code === 'code_invalid' && e.attemptsLeft !== undefined ? `${base} ${t(e.attemptsLeft === 1 ? 'Te queda 1 intento.' : 'Te quedan {n} intentos.', { n: e.attemptsLeft })}` : base;
 }
-const ACC_CODES: Record<string, true> = Object.fromEntries('email email_taken username_taken username_length username_chars username_reserved name country password_short password_long password_weak password_common credentials locked current code_invalid code_expired code_locked code_missing mail_off no_email'.split(' ').map((k) => [k, true]));
+const ACC_CODES: Record<string, true> = Object.fromEntries('email email_taken username_taken username_length username_chars username_reserved name country password_short password_long password_weak password_common credentials locked current code_invalid code_expired code_locked code_missing mail_off no_email recovery no_password'.split(' ').map((k) => [k, true]));
 const accErr = (r: { status: number; json: any }): AccountError => {
   const c = String(r.json?.error ?? '');
   if (r.status === 403) return new AccountError('disabled');
@@ -209,10 +210,21 @@ function adopt(j: any): void {
 const lang = (): string => getLang();
 export interface RegisterFields { email: string; password: string; username: string; name: string; country: string }
 /** Crea la cuenta (si venías como invitado, esa cuenta pasa a ser la nueva). `mail`: si se mandó el código de verificación. */
-export async function registerAccount(f: RegisterFields): Promise<{ profile: AccountProfile; mail: 'sent' | 'off' | 'failed' }> {
+export async function registerAccount(f: RegisterFields): Promise<{ profile: AccountProfile; mail: 'sent' | 'off' | 'failed'; recoveryCode: string }> {
   const r = await accCall('POST', '/v1/auth/register', { ...f, lang: lang() });
   if (r.status !== 200) throw accErr(r);
-  adopt(r.json); return { profile: r.json.profile, mail: r.json.mail };
+  adopt(r.json); return { profile: r.json.profile, mail: r.json.mail, recoveryCode: r.json.recoveryCode ?? '' };
+}
+/** Entrar sin correo con el código de recuperación (y elegir contraseña nueva). Devuelve el código nuevo: el anterior deja de servir. */
+export async function recoverWithCode(login: string, recoveryCode: string, password: string): Promise<{ profile: AccountProfile; recoveryCode: string }> {
+  const r = await accCall('POST', '/v1/auth/recover', { login, recoveryCode, password }, false);
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return { profile: r.json.profile, recoveryCode: r.json.recoveryCode };
+}
+export async function newRecoveryCode(password: string): Promise<string> {
+  const r = await accAuthed('POST', '/v1/auth/recovery-code', { password });
+  if (r.status !== 200) throw accErr(r);
+  adopt(r.json); return r.json.recoveryCode;
 }
 export async function loginAccount(login: string, password: string): Promise<AccountProfile> {
   const r = await accCall('POST', '/v1/auth/login', { login, password }, false);

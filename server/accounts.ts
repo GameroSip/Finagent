@@ -68,19 +68,19 @@ export function resendMailer(apiKey: string, from: string, f: typeof fetch = fet
 
 type L = 'es' | 'en' | 'pt';
 const MAIL: Record<L, { verify: [string, string]; reset: [string, string]; hello: (n: string) => string; foot: string; ignore: string }> = {
-  es: { verify: ['Tu código para verificar tu correo en FinAgent: {c}', 'Usá este código para confirmar tu correo:'], reset: ['Tu código para recuperar tu cuenta de FinAgent: {c}', 'Usá este código para crear una contraseña nueva:'],
+  es: { verify: ['Tu código para verificar tu correo en Fygen: {c}', 'Usá este código para confirmar tu correo:'], reset: ['Tu código para recuperar tu cuenta de Fygen: {c}', 'Usá este código para crear una contraseña nueva:'],
     hello: (n) => (n ? `Hola, ${n}:` : 'Hola:'), foot: 'Vence en 15 minutos.', ignore: 'Si no fuiste vos, ignorá este correo: tu cuenta sigue segura.' },
-  en: { verify: ['Your FinAgent email verification code: {c}', 'Use this code to confirm your email:'], reset: ['Your FinAgent account recovery code: {c}', 'Use this code to set a new password:'],
+  en: { verify: ['Your Fygen email verification code: {c}', 'Use this code to confirm your email:'], reset: ['Your Fygen account recovery code: {c}', 'Use this code to set a new password:'],
     hello: (n) => (n ? `Hi ${n},` : 'Hi,'), foot: 'It expires in 15 minutes.', ignore: "If this wasn't you, ignore this email: your account is still safe." },
-  pt: { verify: ['Seu código para verificar seu e-mail no FinAgent: {c}', 'Use este código para confirmar seu e-mail:'], reset: ['Seu código para recuperar sua conta do FinAgent: {c}', 'Use este código para criar uma nova senha:'],
+  pt: { verify: ['Seu código para verificar seu e-mail no Fygen: {c}', 'Use este código para confirmar seu e-mail:'], reset: ['Seu código para recuperar sua conta do Fygen: {c}', 'Use este código para criar uma nova senha:'],
     hello: (n) => (n ? `Olá, ${n}:` : 'Olá:'), foot: 'Expira em 15 minutos.', ignore: 'Se não foi você, ignore este e-mail: sua conta continua segura.' },
 };
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 export function codeMail(kind: 'verify' | 'reset', to: string, code: string, name: string, lang: string): Mail {
   const T = MAIL[(['es', 'en', 'pt'].includes(lang) ? lang : 'es') as L], [subject, lead] = T[kind];
-  const text = `${T.hello(name)}\n\n${lead}\n\n${code}\n\n${T.foot}\n${T.ignore}\n\n— FinAgent`;
+  const text = `${T.hello(name)}\n\n${lead}\n\n${code}\n\n${T.foot}\n${T.ignore}\n\n— Fygen`;
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:460px;margin:0 auto;padding:28px 22px;color:#1d1d1f">
-<div style="font-weight:800;font-size:18px;letter-spacing:-.01em;color:#9C7524">FinAgent</div>
+<div style="font-weight:800;font-size:18px;letter-spacing:-.01em;color:#9C7524">Fygen</div>
 <p style="margin:22px 0 6px">${escHtml(T.hello(name))}</p><p style="margin:0 0 18px">${escHtml(lead)}</p>
 <div style="font-size:34px;font-weight:800;letter-spacing:.32em;font-family:ui-monospace,Menlo,monospace;padding:16px 0;text-align:center;background:#F7F1E3;border-radius:14px">${code}</div>
 <p style="color:#6e6e73;font-size:13px;margin:18px 0 4px">${escHtml(T.foot)}</p><p style="color:#6e6e73;font-size:13px;margin:0">${escHtml(T.ignore)}</p></div>`;

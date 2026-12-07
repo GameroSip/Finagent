@@ -64,7 +64,7 @@ export function createPortfolioView(ctx: Ctx): View {
     if (!list.length) {
       body.innerHTML = `<div class="empty-note" style="margin-top:30px"><div class="empty-orb">${icon('landmark', 30)}</div>
         <div style="font-weight:700;font-size:17px">Todavía no cargaste nada</div>
-        <div class="muted" style="max-width:290px">Cargá lo que tenés (acciones, cripto, dólares, pesos) y mirá cuánto hay en cada moneda. Queda solo en tu teléfono: FinAgent no lo envía a ningún lado.</div>
+        <div class="muted" style="max-width:290px">Cargá lo que tenés (acciones, cripto, dólares, pesos) y mirá cuánto hay en cada moneda. Queda solo en tu teléfono: Fygen no lo envía a ningún lado.</div>
         <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;justify-content:center"><button class="btn btn-primary" id="p-add2">${icon('plus', 17)} Cargar a mano</button><button class="btn btn-ghost" id="p-csv">Importar un CSV</button><button class="btn btn-ghost" id="p-shot0">Desde una captura o PDF</button><button class="btn btn-ghost" id="p-calc0">Calculadora de aportes</button></div></div>`;
       $('#p-add2', body).onclick = () => openAdd(); $('#p-csv', body).onclick = () => pickCsv(); $('#p-shot0', body).onclick = () => void importShot(); $('#p-calc0', body).onclick = () => ctx.layer((done) => openCalculator(ctx, null, done));
       return;

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ABOUT, FORBIDDEN_CLAIMS, aboutTexts } from '../src/about';
 
-describe('textos de presentación de FinAgent', () => {
+describe('textos de presentación de Fygen', () => {
   it('no prometen nada que hoy no sea cierto (modelo propio entrenado, licencias, respaldo de Google, varias IA, precisión absoluta)', () => {
     for (const t of aboutTexts()) for (const [what, re] of FORBIDDEN_CLAIMS) expect(re.test(t), `${what}: «${t.slice(0, 90)}»`).toBe(false);
   });
   it('el control SÍ atrapa la presentación que se quería usar (las 5 afirmaciones falsas)', () => {
-    const wanted = 'FinAgent es una IA propia, con entrenamiento propio, respaldada por Google DeepMind y con decenas de licencias a su favor. Usa varias IA y es 100% confiable.';
+    const wanted = 'Fygen es una IA propia, con entrenamiento propio, respaldada por Google DeepMind y con decenas de licencias a su favor. Usa varias IA y es 100% confiable.';
     expect(FORBIDDEN_CLAIMS.filter(([, re]) => re.test(wanted)).map(([d]) => d)).toHaveLength(5);
   });
   it('el control atrapa también las promesas de cobertura total y de tiempo real, y la presentación internacional dice sus límites', () => {

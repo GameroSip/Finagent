@@ -1,7 +1,7 @@
 name: Duelo con Gemini real
 
 # Se ejecuta a mano: Actions → "Duelo con Gemini real" → Run workflow.
-# Compara FinAgent contra "Gemini a secas" y "Gemini + búsqueda de Google" con las mismas preguntas, en español e inglés, usando datos REALES.
+# Compara Fygen contra "Gemini a secas" y "Gemini + búsqueda de Google" con las mismas preguntas, en español e inglés, usando datos REALES.
 # Necesita el secreto GEMINI_API_KEY. Si Yahoo no responde desde los servidores de GitHub, lo avisa y guarda un diagnóstico.
 on:
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           if ! ls evals/reports/duelo-*.md > /dev/null 2>&1; then echo "No hay reportes para publicar."; exit 0; fi
-          git config --global user.name "FinAgent eval"
+          git config --global user.name "Fygen eval"
           git config --global user.email "eval@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub

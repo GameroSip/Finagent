@@ -29,4 +29,4 @@ createServer(async (rq, rs) => {
   const res = await app(new Request(`http://localhost:${port}${rq.url}`, { method: rq.method, headers: rq.headers as Record<string, string>, body: rq.method === 'GET' || rq.method === 'HEAD' ? undefined : body }));
   rs.writeHead(res.status, Object.fromEntries(res.headers));
   rs.end(Buffer.from(await res.arrayBuffer()));
-}).listen(port, () => console.log(`FinAgent (desarrollo) en http://localhost:${port} — ${key ? 'Gemini REAL' : 'Gemini FALSO'} — admin: ${env.ADMIN_TOKEN}`));
+}).listen(port, () => console.log(`Fygen (desarrollo) en http://localhost:${port} — ${key ? 'Gemini REAL' : 'Gemini FALSO'} — admin: ${env.ADMIN_TOKEN}`));

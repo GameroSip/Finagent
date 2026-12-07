@@ -19,7 +19,7 @@ const write = (k: string, v: unknown) => { try { globalThis.localStorage?.setIte
 // ------------------------------------------------------------------ consentimiento de estadísticas
 /** Qué se mide y qué no, en lenguaje simple. Lo usan la pantalla de la introducción y la hoja que se muestra a quienes ya usaban la app. */
 export function consentBody(): string {
-  return `<h1 class="c-h">${esc(t('Ayudanos a mejorar la beta'))}</h1><p class="s-lead">${esc(t('Si querés, FinAgent registra cómo usás la app para saber qué mejorar.'))}</p>
+  return `<h1 class="c-h">${esc(t('Ayudanos a mejorar la beta'))}</h1><p class="s-lead">${esc(t('Si querés, Fygen registra cómo usás la app para saber qué mejorar.'))}</p>
     <div class="c-sub">${esc(t('Qué registramos'))}</div>
     <ul class="c-list"><li>${icon('check', 15)}<span>${esc(t('Qué pantallas y funciones usás, y qué activos abrís.'))}</span></li>
       <li>${icon('check', 15)}<span>${esc(t('Qué herramientas usó el asistente y si la respuesta te sirvió.'))}</span></li>
@@ -81,14 +81,14 @@ export function noteOpenDay(): void {
   const today = new Date().toISOString().slice(0, 10), days = read<string[]>(DAYS, []);
   if (!days.includes(today)) write(DAYS, [...days, today].slice(-60));
 }
-/** Pregunta "¿recomendarías FinAgent?" cuando la persona ya lo usó en 3 días distintos. Si dice "ahora no", vuelve a preguntar a los 14 días (máximo 3 veces). */
+/** Pregunta "¿recomendarías Fygen?" cuando la persona ya lo usó en 3 días distintos. Si dice "ahora no", vuelve a preguntar a los 14 días (máximo 3 veces). */
 export function maybeAskNps(now = Date.now()): boolean {
   if (!isServerMode()) return false;
   const st = read<{ n: number; at: number; done?: boolean }>(NPS, { n: 0, at: 0 });
   if (st.done || read<string[]>(DAYS, []).length < 3 || st.n >= 3 || (st.n > 0 && now - st.at < 14 * DAY_MS)) return false;
   write(NPS, { ...st, n: st.n + 1, at: now });
   const el = h('div', { class: 'plan-sheet' });
-  el.innerHTML = `<h3 class="plan-h">${esc(t('¿Qué tan probable es que recomiendes FinAgent a un amigo?'))}</h3>
+  el.innerHTML = `<h3 class="plan-h">${esc(t('¿Qué tan probable es que recomiendes Fygen a un amigo?'))}</h3>
     <div class="nps-grid">${Array.from({ length: 11 }, (_, i) => `<button class="chip" data-s="${i}">${i}</button>`).join('')}</div>
     <div class="nps-ends"><span>${esc(t('Nada probable'))}</span><span>${esc(t('Muy probable'))}</span></div>
     <textarea id="nps-text" class="plan-ta" maxlength="1000" rows="3" placeholder="${esc(t('Si querés, contanos por qué'))}" style="margin-top:12px;min-height:80px"></textarea>

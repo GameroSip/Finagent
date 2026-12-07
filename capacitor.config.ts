@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.finagent.app',
-  appName: 'FinAgent',
+  appId: 'com.fygenlabs.fygen',
+  appName: 'Fygen',
   webDir: 'dist',
   backgroundColor: '#05070C',
   android: { allowMixedContent: false },

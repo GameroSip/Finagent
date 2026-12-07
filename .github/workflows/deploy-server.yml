@@ -1,6 +1,6 @@
 name: Servidor (Cloudflare)
 
-# Despliega (o actualiza) el servidor de FinAgent en Cloudflare Workers. Se ejecuta a mano: Actions → "Servidor (Cloudflare)" → Run workflow.
+# Despliega (o actualiza) el servidor de Fygen en Cloudflare Workers. Se ejecuta a mano: Actions → "Servidor (Cloudflare)" → Run workflow.
 # Necesita 5 secretos del repositorio (Settings → Secrets and variables → Actions). Guía paso a paso: server/README.md
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GEMINI_API_KEY (con facturación activada), JWT_SECRET, ADMIN_TOKEN
 on:

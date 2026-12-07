@@ -1,5 +1,5 @@
 // Recordatorios de los planes de pago. Reglas pensadas para NO molestar: nada hasta que la persona use la app, como máximo uno cada 24 horas
-// y seis por mes, nunca a quien ya tiene un plan, y se pueden descartar ("Ahora no" 7 días, "No mostrar más" 90 días). Es una sugerencia propia de FinAgent, no publicidad de terceros.
+// y seis por mes, nunca a quien ya tiene un plan, y se pueden descartar ("Ahora no" 7 días, "No mostrar más" 90 días). Es una sugerencia propia de Fygen, no publicidad de terceros.
 export type Trigger = 'low-quota' | 'weekly';
 export interface UpsellState { answers: number; lastShown: number; dismissedUntil: number; shownAt: number[] }
 

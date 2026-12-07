@@ -37,7 +37,7 @@ describe('correo por Gmail (SMTP)', () => {
     expect(ok).toBe(true);
     expect(g.log).toEqual(['connect smtp.gmail.com:465', 'EHLO finagent', 'AUTH ***', 'MAIL FROM:<finagent.app@gmail.com>', 'RCPT TO:<matias@ejemplo.com>', 'DATA', 'QUIT']);
     const d = g.data();
-    expect(d).toMatch(/From: FinAgent <finagent.app@gmail.com>/); expect(d).toMatch(/To: <matias@ejemplo.com>/);
+    expect(d).toMatch(/From: Fygen <finagent.app@gmail.com>/); expect(d).toMatch(/To: <matias@ejemplo.com>/);
     expect(d).toMatch(/Subject: =\?UTF-8\?B\?/); expect(d).toMatch(/multipart\/alternative/);
     const text = Buffer.from(d.split('Content-Transfer-Encoding: base64\n\n')[1].split('--fa-')[0].replace(/\n/g, ''), 'base64').toString('utf8');
     expect(text).toMatch(/Hola, Matías/); expect(text).toMatch(/123456/);
@@ -47,7 +47,7 @@ describe('correo por Gmail (SMTP)', () => {
     expect(await gmailMailer('x@gmail.com', 'mala', g.connect).send(codeMail('reset', 'a@b.co', '000111', '', 'en'))).toBe(false);
   });
   it('no deja inyectar encabezados y duplica los puntos al principio de línea', () => {
-    const m = buildMessage({ name: 'FinAgent', email: 'x@gmail.com' }, { to: 'a@b.co\r\nBcc: otro@c.co', subject: 'Hola\r\nBcc: z@z.z', text: '.punto', html: '<p>x</p>' }, new Date(0), '00000000-0000-0000-0000-000000000000');
+    const m = buildMessage({ name: 'Fygen', email: 'x@gmail.com' }, { to: 'a@b.co\r\nBcc: otro@c.co', subject: 'Hola\r\nBcc: z@z.z', text: '.punto', html: '<p>x</p>' }, new Date(0), '00000000-0000-0000-0000-000000000000');
     expect(m).not.toMatch(/\r\nBcc:/);
     expect(encWord('Código')).toMatch(/^=\?UTF-8\?B\?/); expect(encWord('Code')).toBe('Code');
   });

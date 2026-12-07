@@ -1,10 +1,10 @@
-# Servidor de FinAgent (beta)
+# Servidor de Fygen (beta)
 
 La app **se abre y funciona**: no pide ni la clave de Gemini ni ningún código. En el primer arranque el teléfono crea solo su cuenta (gratis) en este servidor,
 que pone la clave del negocio, aplica el **modelo fijo y los límites de cada plan** y registra el uso. La clave de Gemini vive solo en el servidor.
 
 ```
-Teléfono (app)  ──►  Servidor de FinAgent (Cloudflare)  ──►  Gemini
+Teléfono (app)  ──►  Servidor de Fygen (Cloudflare)  ──►  Gemini
   · datos de mercado (Yahoo, DolarAPI…)   · cuenta automática · plan y modelo fijo · límites · cuidado del cupo · clave
   · verificador de cifras
 ```
@@ -74,7 +74,7 @@ Registro con correo, usuario, nombre y nacionalidad; inicio de sesión con corre
    - Además, al registrarse cada persona recibe un **código de recuperación** (se muestra una sola vez) para entrar si olvida la contraseña aunque el correo no llegue.
 4. **Correo con Resend** (alternativa, cuando haya dominio propio; si están los dos, se usa Gmail):
    - Creá la cuenta en resend.com y una API key con permiso "Sending access": `npx wrangler secret put RESEND_API_KEY`.
-   - `MAIL_FROM` (variable, no secreta): por ejemplo `FinAgent <hola@tudominio.com>`.
+   - `MAIL_FROM` (variable, no secreta): por ejemplo `Fygen <hola@tudominio.com>`.
    - **Sin un dominio propio verificado en Resend, solo se puede mandar a la dirección con la que creaste la cuenta de Resend** (remitente `onboarding@resend.dev`). Sirve para probar vos; para la beta hace falta un dominio (registros DNS SPF y DKIM que Resend te indica).
    - Plan gratis de Resend: 100 correos por día y 3.000 por mes.
 5. Con Gmail o Resend configurado, `/health` informa `mail: true` y la app muestra los pasos de verificación y "¿Olvidaste tu contraseña?".
@@ -109,7 +109,7 @@ Con `GEMINI_API_KEY=… npm run server:dev` usa Gemini real. `npm run test:e2e-s
 La app ya trae notificaciones **locales** (análisis listo, alertas de precio, termómetro de tensión) que no necesitan nada de esto.
 Para los avisos que manda el **servidor** (dólar, miedo y codicia cripto, resumen diario) hace falta Firebase:
 1. En [console.firebase.google.com](https://console.firebase.google.com) → *Agregar proyecto* → elegí **el mismo proyecto de Google Cloud** que usás para el inicio de sesión con Google.
-2. *Agregar app → Android*, paquete `com.finagent.app` (el SHA-1 es opcional acá). Descargá `google-services.json`.
+2. *Agregar app → Android*, paquete `com.fygenlabs.fygen` (el SHA-1 es opcional acá). Descargá `google-services.json`.
 3. GitHub → *Settings → Secrets and variables → Actions → New repository secret*: `GOOGLE_SERVICES_JSON` = el contenido completo de ese archivo. Con él, el workflow del APK instala el plugin de Firebase y la app se suscribe a los tópicos.
 4. Firebase → ⚙ *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*. Secreto `FCM_SERVICE_ACCOUNT` = el contenido del JSON descargado. (Verificá en Google Cloud que esté habilitada la *Firebase Cloud Messaging API*.)
 5. Volvé a desplegar el servidor (*Actions → Servidor (Cloudflare)*): aplica la migración `0003_push.sql` y carga el secreto. El Cron Trigger (`wrangler.toml → [triggers]`) corre cada 15 minutos; sin el secreto no hace nada.

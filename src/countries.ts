@@ -12,12 +12,12 @@ export function countryName(c: string, lang: string): string {
 
 // ---- reglas del perfil (las mismas en la app y en el servidor)
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._]{1,18}[a-z0-9])$/;   // 3 a 20: letras, números, punto y guion bajo; sin empezar ni terminar con símbolo
-const RESERVED = new Set(['admin', 'administrador', 'finagent', 'soporte', 'support', 'root', 'system', 'sistema', 'moderador', 'mod', 'api', 'null', 'undefined', 'anthropic', 'gemini', 'google', 'staff', 'equipo', 'oficial']);
+const RESERVED = new Set(['admin', 'administrador', 'finagent', 'fygen', 'fygenlabs', 'soporte', 'support', 'root', 'system', 'sistema', 'moderador', 'mod', 'api', 'null', 'undefined', 'anthropic', 'gemini', 'google', 'staff', 'equipo', 'oficial']);
 export type UsernameIssue = 'length' | 'chars' | 'reserved' | null;
 export function usernameIssue(u: string): UsernameIssue {
   if (u.length < 3 || u.length > 20) return 'length';
   if (!USERNAME_RE.test(u) || /[._]{2}/.test(u)) return 'chars';
-  return RESERVED.has(u) || /^finagent/.test(u) ? 'reserved' : null;
+  return RESERVED.has(u) || /^(finagent|fygen)/.test(u) ? 'reserved' : null;
 }
 export const normUsername = (u: unknown): string => String(u ?? '').trim().replace(/^@/, '').toLowerCase();
 export const normEmail = (e: unknown): string => String(e ?? '').trim().toLowerCase();

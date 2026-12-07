@@ -210,3 +210,17 @@ describe('código de recuperación (entrar sin correo)', () => {
     expect((await s.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: n.json.recoveryCode, password: 'nueva-clave-5' } })).status).toBe(200);
   });
 });
+
+describe('agregar PASSWORD_PEPPER después de tener cuentas no rompe nada', () => {
+  it('las contraseñas y códigos guardados con la clave anterior siguen sirviendo y se migran solos', async () => {
+    const a = await makeServer({ mail: false }), r = await a.call('POST', '/v1/auth/register', { body: REG });
+    const before = (await (a.store as any).sql.all('SELECT pass_hash FROM accounts'))[0].pass_hash;
+    const b = await makeServer({ mail: false, store: a.store, env: { PASSWORD_PEPPER: 'pimienta-nueva-larga-al-azar' } });
+    expect((await b.call('POST', '/v1/auth/login', { body: { login: 'mati.inversor', password: REG.password } })).status).toBe(200);
+    const after = (await (b.store as any).sql.all('SELECT pass_hash FROM accounts'))[0].pass_hash;
+    expect(after).not.toBe(before);                                    // se volvió a guardar con la pimienta nueva
+    const c = await makeServer({ mail: false, store: a.store, env: { PASSWORD_PEPPER: 'pimienta-nueva-larga-al-azar' } });
+    expect((await c.call('POST', '/v1/auth/login', { body: { login: 'mati.inversor', password: REG.password } })).status).toBe(200);
+    expect((await c.call('POST', '/v1/auth/recover', { body: { login: 'mati.inversor', recoveryCode: r.json.recoveryCode, password: 'nueva-clave-7' } })).status).toBe(200);
+  });
+});

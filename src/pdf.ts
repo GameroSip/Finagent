@@ -106,7 +106,7 @@ export function buildPdf(title: string, blocks: Block[], footer = ''): Uint8Arra
     objs[pageObjId(i)] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${5 + i * 2} 0 R >>`;
   });
   const infoId = 5 + total * 2;
-  objs[infoId] = `<< /Title (${esc(toWinAnsi(title))}) /Producer (FinAgent) >>`;
+  objs[infoId] = `<< /Title (${esc(toWinAnsi(title))}) /Producer (Fygen) >>`;
 
   let out = '%PDF-1.4\n';
   const offsets: number[] = [];

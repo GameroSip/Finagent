@@ -24,7 +24,7 @@ M=android/app/src/main/AndroidManifest.xml
 for P in RECORD_AUDIO MODIFY_AUDIO_SETTINGS POST_NOTIFICATIONS FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC WAKE_LOCK; do
   grep -q "android.permission.$P\"" "$M" || sed -i "s#<uses-permission android:name=\"android.permission.INTERNET\" />#&\n    <uses-permission android:name=\"android.permission.$P\" />#" "$M"
 done
-# El plugin de notificaciones locales declara SCHEDULE_EXACT_ALARM; FinAgent no programa alarmas exactas y Google Play pide justificarlo: se quita.
+# El plugin de notificaciones locales declara SCHEDULE_EXACT_ALARM; Fygen no programa alarmas exactas y Google Play pide justificarlo: se quita.
 grep -q 'xmlns:tools=' "$M" || sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android"#& xmlns:tools="http://schemas.android.com/tools"#' "$M"
 grep -q 'SCHEDULE_EXACT_ALARM" tools:node="remove"' "$M" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n</manifest>#' "$M"
 # Android 11+: sin esto la app no "ve" el servicio de reconocimiento de voz del teléfono y el dictado cae al respaldo
@@ -46,7 +46,7 @@ XML
 # 3) Firebase (solo si hay google-services.json): archivo de configuración + ícono, color y canal por defecto de los push.
 if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
   printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-  node -e "const j=JSON.parse(require('fs').readFileSync('android/app/google-services.json','utf8')); const ok=(j.client||[]).some(c=>c.client_info?.android_client_info?.package_name==='com.finagent.app'); if(!ok){console.error('google-services.json no tiene el paquete com.finagent.app');process.exit(1)}"
+  node -e "const j=JSON.parse(require('fs').readFileSync('android/app/google-services.json','utf8')); const ok=(j.client||[]).some(c=>c.client_info?.android_client_info?.package_name==='com.fygenlabs.fygen'); if(!ok){console.error('google-services.json no tiene el paquete com.fygenlabs.fygen');process.exit(1)}"
   V=android/app/src/main/res/values; mkdir -p "$V"
   [ -f "$V/finagent_notify.xml" ] || printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="finagent_notify">#3B82F6</color>\n</resources>\n' > "$V/finagent_notify.xml"
   grep -q "default_notification_icon" "$M" || perl -0pi -e 's#(<application\b[^>]*>)#$1\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="\@drawable/ic_stat_finagent" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="\@color/finagent_notify" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="digests" />#s' "$M"
@@ -56,10 +56,10 @@ fi
 
 # 3b) Firma: el APK de prueba se firma SIEMPRE con la clave fija del repositorio (ci/debug.keystore). Su SHA-1 es el que se carga en el
 #     cliente Android de Google Cloud; si Gradle usara otra clave, el inicio de sesión con Google fallaría con "[16] Account reauth failed".
-if [ -f ci/debug.keystore ] && ! grep -q "FinAgent: firma fija" android/app/build.gradle; then
+if [ -f ci/debug.keystore ] && ! grep -q "Fygen: firma fija" android/app/build.gradle; then
   cat >> android/app/build.gradle <<'GRADLE'
 
-// FinAgent: firma fija de prueba (mismo SHA-1 en cada compilación)
+// Fygen: firma fija de prueba (mismo SHA-1 en cada compilación)
 android {
     signingConfigs {
         debug {

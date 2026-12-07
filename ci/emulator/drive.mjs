@@ -8,7 +8,7 @@ import puppeteer from '../../e2e/node_modules/puppeteer-core/lib/puppeteer/puppe
 const OUT = process.argv[2] || 'emu-out'; fs.mkdirSync(OUT, { recursive: true });
 const sh = (c, ms = 40000) => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: ms, maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const PKG = 'com.finagent.app';
+const PKG = 'com.fygenlabs.fygen';
 const report = []; const say = (s) => { console.log(s); report.push(s); };
 
 function screencap(name) { try { sh(`adb exec-out screencap -p > ${OUT}/${name}-pantalla.png`); } catch (e) { say('screencap falló: ' + e.message.slice(0, 80)); } }

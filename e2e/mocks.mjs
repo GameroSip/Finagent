@@ -103,7 +103,7 @@ export function geminiReply(url, body) {
   return text('Listo.');
 }
 
-// ------------------------------------------------------------------ servidor de FinAgent simulado (modo beta)
+// ------------------------------------------------------------------ servidor de Fygen simulado (modo beta)
 export const FA_CODE = 'FA-TEST-2222';
 const FREE = { id: 'free', label: 'Gratis', modelLabel: 'Gemini 3.5 Flash-Lite', dailyLimit: 3, monthlyLimit: 90, available: true };
 const PLUS = { id: 'plus', label: 'Plus', modelLabel: 'Gemini 3.5 Flash-Lite', dailyLimit: 10, monthlyLimit: 200, available: false };

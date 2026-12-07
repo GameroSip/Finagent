@@ -9,11 +9,11 @@ import type { Mail, Mailer } from '../../server/accounts';
 export const ADMIN = 'admin-de-prueba';
 export const user = (text: string) => [{ role: 'user', parts: [{ text }] }];
 
-export async function makeServer(opts: { gemini?: GeminiFetch; env?: Partial<Env>; jwks?: JwksFetcher; mail?: boolean } = {}) {
+export async function makeServer(opts: { gemini?: GeminiFetch; env?: Partial<Env>; jwks?: JwksFetcher; mail?: boolean; store?: SqlStore } = {}) {
   const outbox: Mail[] = [];
   const mailer: Mailer | null = opts.mail === false ? null : { async send(m) { outbox.push(m); return !m.to.startsWith('rebota'); } };
-  const store = new SqlStore(new NodeSql(':memory:'));
-  await store.migrate();
+  const store = opts.store ?? new SqlStore(new NodeSql(':memory:'));
+  if (!opts.store) await store.migrate();
   let clock = new Date('2026-10-19T15:00:00Z');
   const fake = fakeGemini('bueno');
   const seen: Array<{ model: string; body: any }> = [];

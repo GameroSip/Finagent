@@ -36,7 +36,7 @@ export function openAuth(o: AuthOpts): () => void {
   const finish = (p: AccountProfile | null) => { if (!closed) close(); o.onDone?.(p); };
 
   function frame(title: string, sub: string, body: string, back: Screen | null = null) {
-    root.innerHTML = `<div class="af-top"><button class="af-back" data-back aria-label="${esc(t('Volver'))}">${icon(back ? 'chevronLeft' : 'x', 22)}</button><span class="af-brand">${markSvg(18)}<b data-notrans>FinAgent</b></span><span></span></div>
+    root.innerHTML = `<div class="af-top"><button class="af-back" data-back aria-label="${esc(t('Volver'))}">${icon(back ? 'chevronLeft' : 'x', 22)}</button><span class="af-brand">${markSvg(18)}<b data-notrans>Fygen</b></span><span></span></div>
       <div class="af-body af-in"><h1 class="af-title">${esc(title)}</h1>${sub ? `<p class="af-sub">${esc(sub)}</p>` : ''}<div class="error-box hide" id="af-err"></div>${body}</div>`;
     root.querySelector<HTMLElement>('[data-back]')!.onclick = () => (back ? go(back) : finish(null));
     root.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => { b.onclick = () => { const i = $<HTMLInputElement>(`#${b.dataset.eye}`, root); i.type = i.type === 'password' ? 'text' : 'password'; b.innerHTML = icon(i.type === 'password' ? 'eye' : 'eyeOff', 18); }; });
@@ -84,7 +84,7 @@ export function openAuth(o: AuthOpts): () => void {
     screen = s;
     switch (s) {
       case 'register': {
-        frame(t('Creá tu cuenta'), t('Así FinAgent te reconoce en cualquier teléfono y te trata por tu nombre.'), `<form id="af-form" novalidate>
+        frame(t('Creá tu cuenta'), t('Así Fygen te reconoce en cualquier teléfono y te trata por tu nombre.'), `<form id="af-form" novalidate>
           ${profileFields({})}
           ${field('f-email', 'Correo', `<input id="f-email" type="email" autocomplete="email" autocapitalize="none" inputmode="email" maxlength="254">`)}
           ${field('f-pass', 'Contraseña', pwInput('f-pass', 'new-password') + '<span class="af-meter" id="f-pass-bar" data-s="0"><i></i><i></i><i></i></span>', esc(t('Mínimo 8 caracteres, con letras y números.')))}
@@ -166,14 +166,14 @@ export function openAuth(o: AuthOpts): () => void {
         frame(t('Guardá tu código de recuperación'), t('Si algún día olvidás la contraseña y no te llega el correo, con este código volvés a entrar. Se muestra una sola vez.'), `
           <div class="rc-box" data-notrans><span class="rc-code" id="rc-code">${esc(recovery)}</span></div>
           <div class="rc-actions"><button class="btn btn-ghost" id="rc-copy">${icon('copy', 16)} ${esc(t('Copiar'))}</button>${Capacitor.isNativePlatform() ? `<button class="btn btn-ghost" id="rc-share">${icon('arrowUpRight', 16)} ${esc(t('Guardar o enviar'))}</button>` : ''}</div>
-          <p class="af-legal" style="text-align:left">${esc(t('Guardalo fuera de este teléfono (en tus notas, en un gestor de contraseñas o en papel). Nadie de FinAgent te lo va a pedir.'))}</p>
+          <p class="af-legal" style="text-align:left">${esc(t('Guardalo fuera de este teléfono (en tus notas, en un gestor de contraseñas o en papel). Nadie de Fygen te lo va a pedir.'))}</p>
           <label class="rc-ack"><input type="checkbox" id="rc-ok"> <span>${esc(t('Ya lo guardé'))}</span></label>
           <button class="btn btn-primary btn-block af-main" id="af-go" disabled>${esc(t('Continuar'))}</button>`);
         root.querySelector<HTMLElement>('[data-back]')!.style.visibility = 'hidden';   // no se puede volver: el código no se muestra de nuevo
         const ok = $<HTMLInputElement>('#rc-ok', root), goBtn = $<HTMLButtonElement>('#af-go', root);
         ok.onchange = () => { goBtn.disabled = !ok.checked; };
         $('#rc-copy', root).onclick = async () => { try { await navigator.clipboard.writeText(recovery); toast(t('Código copiado')); } catch { toast(t('No pude copiarlo: anotalo a mano.')); } };
-        root.querySelector<HTMLElement>('#rc-share')?.addEventListener('click', () => void Share.share({ title: 'FinAgent', text: t('Mi código de recuperación de FinAgent: {code}', { code: recovery }), dialogTitle: t('Guardar o enviar') }).catch(() => {}));
+        root.querySelector<HTMLElement>('#rc-share')?.addEventListener('click', () => void Share.share({ title: 'Fygen', text: t('Mi código de recuperación de Fygen: {code}', { code: recovery }), dialogTitle: t('Guardar o enviar') }).catch(() => {}));
         goBtn.onclick = () => afterRecovery();
         break;
       }
@@ -207,7 +207,7 @@ export function openAuth(o: AuthOpts): () => void {
       }
       case 'complete': case 'edit': {
         const cur = o.profile;
-        frame(t(s === 'complete' ? 'Completá tu perfil' : 'Editar perfil'), t(s === 'complete' ? 'Así FinAgent te reconoce y te trata por tu nombre.' : 'Tu nombre y tu usuario se ven en la app; tu correo no se muestra.'), `<form id="af-form" novalidate>
+        frame(t(s === 'complete' ? 'Completá tu perfil' : 'Editar perfil'), t(s === 'complete' ? 'Así Fygen te reconoce y te trata por tu nombre.' : 'Tu nombre y tu usuario se ven en la app; tu correo no se muestra.'), `<form id="af-form" novalidate>
           ${profileFields({ name: cur?.name ?? o.suggestName ?? '', username: cur?.username ?? '', country: cur?.country ?? undefined })}
           <button class="btn btn-primary btn-block af-main" id="af-go">${esc(t(s === 'complete' ? 'Listo' : 'Guardar'))}</button></form>
           ${s === 'complete' ? `<p class="af-switch"><button class="link-btn" id="af-later">${esc(t('Más tarde'))}</button></p>` : ''}`);

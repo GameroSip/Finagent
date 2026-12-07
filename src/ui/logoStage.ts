@@ -1,4 +1,4 @@
-// Escenario del logo: la "F" de FinAgent como un objeto 3D metálico (three.js), con iluminación de estudio, una animación suave mientras carga
+// Escenario del logo: la "F" de Fygen como un objeto 3D metálico (three.js), con iluminación de estudio, una animación suave mientras carga
 // y un despegue hacia arriba con estela. Si el teléfono no tiene WebGL se usa una versión plana con el mismo movimiento (CSS).
 import { ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, DirectionalLight, ExtrudeGeometry, Mesh, MeshPhysicalMaterial, PerspectiveCamera, PMREMGenerator, Points, Scene, ShaderMaterial, Shape, SRGBColorSpace, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';

@@ -1,4 +1,4 @@
-/* ============ FinAgent "Premium" — capa de tokens y componentes piloto ============
+/* ============ Fygen "Premium" — capa de tokens y componentes piloto ============
    Se carga al final: redefine variables y suma vidrio solo donde aporta (chat y fichas).
    Rendimiento Android: blur chico, sin animar blur/sombras, nada de filtros en listas largas. */
 
@@ -338,3 +338,4 @@
 .rc-ack { display: flex; align-items: center; gap: 10px; margin: 16px 2px 4px; font-weight: 600; font-size: 14.5px; } .rc-ack input { width: 20px; height: 20px; accent-color: var(--brand); }
 .rc-input { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .af-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 16px 0; } .af-or::before, .af-or::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
+.about-dev { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--brand-2); font-weight: 700; margin: -4px 0 6px; }

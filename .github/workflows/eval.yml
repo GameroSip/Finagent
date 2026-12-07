@@ -61,7 +61,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           if ! ls evals/reports/*.md > /dev/null 2>&1; then echo "No hay reportes para publicar."; exit 0; fi
-          git config --global user.name "FinAgent eval"
+          git config --global user.name "Fygen eval"
           git config --global user.email "eval@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub

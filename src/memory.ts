@@ -1,4 +1,4 @@
-// Memoria entre chats de lo que FinAgent ya le explicó a esta persona sobre cada activo (tesis a favor/en contra, qué la invalidaría, riesgos).
+// Memoria entre chats de lo que Fygen ya le explicó a esta persona sobre cada activo (tesis a favor/en contra, qué la invalidaría, riesgos).
 // Vive solo en el teléfono. Se usa para que, en otro chat, el asistente no vuelva a contar lo mismo: si sigue vigente lo menciona en una frase
 // y dedica la respuesta a lo nuevo. Se apaga o se borra desde Ajustes → Seguridad y privacidad.
 import type { ToolCallRecord } from './agent';

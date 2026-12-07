@@ -9,7 +9,7 @@ export interface ReportMeta { when: string; mode: string; modelChain: string[]; 
 
 export function renderReport(scores: CaseScore[], s: Summary, meta: ReportMeta): string {
   const L: string[] = [];
-  L.push(`# Evaluación de FinAgent — ${meta.when}`, '');
+  L.push(`# Evaluación de Fygen — ${meta.when}`, '');
   L.push(`- **Modo:** ${meta.mode}  ·  **Casos:** ${meta.cases}${meta.repeat > 1 ? ` × ${meta.repeat} repeticiones` : ''}  ·  **Pedidos a Gemini:** ${s.geminiRequests} (${s.geminiFailed} rechazados o con error, p. ej. por cupo o saturación)`);
   L.push(`- **Modelos preferidos (en orden):** ${meta.modelChain.join(', ') || '—'}`);
   L.push(`- **Modelos que respondieron:** ${Object.entries(s.models).map(([m, n]) => `${m} (${n})`).join(', ') || '—'}`, '');

@@ -1,5 +1,6 @@
 // Agente: Gemini decide qué herramientas llamar; el código las ejecuta; un verificador revisa las cifras.
 // Modelo y límites son AUTOMÁTICOS: no hay nada que configurar.
+import { t } from './i18n';
 import { http } from './http';
 import { wrapAttachment, type Attachment, type Recording } from './attach';
 import { flattenContents, historyToContents, type Turn } from './contents';
@@ -142,16 +143,27 @@ export class FinancialAgent {
   }
 
   /** Prueba los modelos en orden de preferencia; los no disponibles o saturados se saltean (y se recuerdan). */
-  /** Modo servidor: una vuelta del modelo a través del servidor de FinAgent (que pone la clave, el prompt y elige el modelo). */
-  private async generateViaTransport(withTools: boolean, task?: Task): Promise<any> {
+  /** Modo servidor: una vuelta del modelo a través del servidor de Fygen (que pone la clave, el prompt y elige el modelo). */
+  private async generateViaTransport(withTools: boolean, task?: Task, hooks: Hooks = {}): Promise<any> {
     this.check();
     let r: Awaited<ReturnType<Transport['generate']>>;
+    let retriedBusy = false;
     for (let attempt = 0; ; attempt++) {
       try { r = await this.o.transport!.generate({ contents: this.contents, withTools, turn: this.turn, ...(task ? { task } : {}) }); break; }
       catch (e) {
         // Cortes de red (típico al volver de otra app): se espera a que la app esté a la vista y se reintenta hasta 2 veces antes de mostrar el error.
-        if ((e as any)?.name !== 'ServerBusyError' || (e as any).kind !== 'network' || attempt >= 2) throw e;
-        await whenVisible(30_000); this.check(); await sleep(800 * (attempt + 1));
+        const be = e as { name?: string; kind?: string; scope?: string; retryAfterSec?: number };
+        if (be?.name !== 'ServerBusyError') throw e;
+        if (be.kind === 'network' && attempt < 2) { await whenVisible(30_000); this.check(); await sleep(800 * (attempt + 1)); continue; }
+        // Falla momentánea de Gemini o cupo por minuto con espera corta: se espera lo que diga el servidor y se reintenta una vez
+        // (la consulta no se cobra si falla), en vez de mostrarle el error a la persona.
+        const wait = be.retryAfterSec ?? 10;
+        if ((be.kind === 'busy' || (be.kind === 'capacity' && be.scope === 'minute')) && wait <= 25 && !retriedBusy) {
+          retriedBusy = true;
+          for (let left = wait; left > 0; left--) { hooks.onStatus?.(t('Mucha demanda en Google; reintento en {n} s…', { n: left })); this.check(); await sleep(1000); }
+          hooks.onStatus?.(t('Reintentando…')); continue;
+        }
+        throw e;
       }
     }
     this.turn = r.turn ?? this.turn;
@@ -164,7 +176,7 @@ export class FinancialAgent {
   }
 
   private async generate(withTools: boolean, hooks: Hooks, task?: Task): Promise<any> {
-    if (this.o.transport) return this.generateViaTransport(withTools, task);
+    if (this.o.transport) return this.generateViaTransport(withTools, task, hooks);
     const tried = new Set<string>();
     let last: GeminiError | null = null;
     for (;;) {

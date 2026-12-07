@@ -1,4 +1,4 @@
-// Servidor de FinAgent: cuentas automáticas (sin registro), planes con un modelo fijo y límites, y puente con Gemini.
+// Servidor de Fygen: cuentas automáticas (sin registro), planes con un modelo fijo y límites, y puente con Gemini.
 // Es una función (Request → Response) sin dependencias de la plataforma: corre en Cloudflare Workers, en Node o en cualquier otro lado.
 import { isTask } from '../src/tasks';
 import { DEFAULT_PARAMS, allPlansEconomics } from '../src/economics';
@@ -27,7 +27,7 @@ export interface Env {
   MAX_NEW_USERS_PER_DAY?: string;   // cuentas automáticas nuevas por día en total
   GOOGLE_CLIENT_ID?: string;        // client ID(s) de Google (separados por coma): si está, se habilita el inicio de sesión con Google
   RESEND_API_KEY?: string;          // clave de Resend: si está (con MAIL_FROM), se mandan los códigos de verificación y de recuperación por correo
-  MAIL_FROM?: string;               // remitente, p. ej. "FinAgent <hola@tudominio.com>" (sin dominio propio verificado, Resend solo entrega a tu propia dirección)
+  MAIL_FROM?: string;               // remitente, p. ej. "Fygen <hola@tudominio.com>" (sin dominio propio verificado, Resend solo entrega a tu propia dirección)
   PASSWORD_PEPPER?: string;         // secreto extra para las contraseñas (si falta se usa JWT_SECRET); no se cambia una vez que hay cuentas
   PBKDF2_ITER?: string;             // rondas de PBKDF2 (por defecto 50.000; con Workers pago se puede subir)
   GMAIL_USER?: string;              // cuenta de Gmail que manda los códigos (gratis, hasta 500 por día). Tiene prioridad sobre Resend
@@ -168,6 +168,16 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
 
   // ------------------------------------------------------------------ cuentas con correo y contraseña
   const pepper = () => env.PASSWORD_PEPPER || env.JWT_SECRET;
+  /** Pimientas aceptadas al verificar: la actual y, si se agregó PASSWORD_PEPPER después, la anterior (JWT_SECRET). Lo verificado con la vieja se migra solo. */
+  const peppers = () => [...new Set([pepper(), env.JWT_SECRET])];
+  async function checkPassword(password: string, stored: string): Promise<{ ok: boolean; stale: boolean }> {
+    for (const [i, p] of peppers().entries()) if (await verifyPassword(password, stored, p)) return { ok: true, stale: i > 0 };
+    return { ok: false, stale: false };
+  }
+  async function checkRecovery(code: string, stored: string): Promise<boolean> {
+    for (const p of peppers()) if (timingSafeEqual(await recoveryHash(code, p), stored)) return true;
+    return false;
+  }
   const iterations = () => Math.min(Math.max(num(env.PBKDF2_ITER, DEFAULT_ITER), 10_000), 600_000);
   const mailer: Mailer | null = d.mailer !== undefined ? d.mailer
     : env.GMAIL_USER && env.GMAIL_APP_PASSWORD && d.connect ? gmailMailer(env.GMAIL_USER, env.GMAIL_APP_PASSWORD, d.connect)
@@ -240,12 +250,13 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     if (!id || !password || password.length > 256) return json(400, { error: 'bad_request' });
     const account = /^[^@]+@/.test(id) ? await store.accountByEmail(checkEmail(id) ?? '') : await store.accountByUsername(normUsername(id));
     if (account && (await store.peek(`rl:loginfail:${account.user_id}:${hourKey()}`)) >= 8) return json(429, { error: 'locked', retryAfterSec: 3600 - Math.floor(now().getTime() / 1000) % 3600 });
-    const ok = account?.pass_hash ? await verifyPassword(password, account.pass_hash, pepper()) : (await hashPassword(password, pepper(), iterations()), false);   // sin cuenta se hace la misma cuenta: no se distingue por el tiempo
+    const chk = account?.pass_hash ? await checkPassword(password, account.pass_hash) : (await hashPassword(password, pepper(), iterations()), { ok: false, stale: false });
+    const ok = chk.ok;   // sin cuenta se hace la misma cuenta: no se distingue por el tiempo
     if (!ok || !account) { if (account) await store.incr(`rl:loginfail:${account.user_id}:${hourKey()}`, 1); return json(401, { error: 'credentials' }); }
     const user = await store.getUser(account.user_id);
     if (!user) return json(401, { error: 'credentials' });
     if (user.disabled) return json(403, { error: 'disabled' });
-    if (needsRehash(account.pass_hash!, iterations())) await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()) }, now().toISOString());
+    if (chk.stale || needsRehash(account.pass_hash!, iterations())) await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()) }, now().toISOString());
     return json(200, { ...(await sessionBody(user, account)), profile: profileOf(account, user) });
   }
 
@@ -258,7 +269,7 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     const account = /^[^@]+@/.test(id) ? await store.accountByEmail(checkEmail(id) ?? '') : await store.accountByUsername(normUsername(id));
     if (account && (await store.peek(`rl:loginfail:${account.user_id}:${hourKey()}`)) >= 8) return json(429, { error: 'locked', retryAfterSec: 3600 - Math.floor(now().getTime() / 1000) % 3600 });
     const given = normRecovery(b.recoveryCode);
-    const ok = !!account?.recovery_hash && given.length === 16 && timingSafeEqual(await recoveryHash(given, pepper()), account.recovery_hash);
+    const ok = !!account?.recovery_hash && given.length === 16 && await checkRecovery(given, account.recovery_hash);
     if (!ok || !account) { if (account) await store.incr(`rl:loginfail:${account.user_id}:${hourKey()}`, 1); return json(401, { error: 'recovery' }); }
     const user = await store.getUser(account.user_id);
     if (!user) return json(401, { error: 'recovery' });
@@ -274,7 +285,7 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     if (!(await allow(`rcnew:${user.id}`, 5))) return tooMany();
     const account = await store.getAccount(user.id);
     if (!account?.pass_hash) return json(400, { error: 'no_password' });
-    if (!(await verifyPassword(String((await readJson(req)).password ?? ''), account.pass_hash, pepper()))) return json(401, { error: 'current' });
+    if (!(await checkPassword(String((await readJson(req)).password ?? ''), account.pass_hash)).ok) return json(401, { error: 'current' });
     const recoveryCode = newRecoveryCode();
     await store.upsertAccount(user.id, { recovery_hash: await recoveryHash(recoveryCode, pepper()) }, now().toISOString());
     return json(200, { recoveryCode, profile: profileOf(await store.getAccount(user.id), user) });
@@ -324,7 +335,7 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     if (!(await allow(`pwchange:${user.id}`, 10))) return tooMany();
     const b = await readJson(req), account = await store.getAccount(user.id), password = String(b.password ?? '');
     if (!account?.email) return json(400, { error: 'no_email' });
-    if (account.pass_hash && !(await verifyPassword(String(b.current ?? ''), account.pass_hash, pepper()))) return json(401, { error: 'current' });
+    if (account.pass_hash && !(await checkPassword(String(b.current ?? ''), account.pass_hash)).ok) return json(401, { error: 'current' });
     const pw = passwordIssue(password); if (pw) return json(400, { error: `password_${pw}` });
     await store.upsertAccount(user.id, { pass_hash: await hashPassword(password, pepper(), iterations()), epoch: account.epoch + 1 }, now().toISOString());
     const fresh = (await store.getAccount(user.id))!;
@@ -472,7 +483,7 @@ export function createApp(d: Deps): (req: Request) => Promise<Response> {
     const release = () => store.incr(`rl:gemini:${minute}`, -1); // si al final no se le pide nada a Gemini, el pedido no cuenta contra el límite por minuto
     if (!b.turn && await store.peek(answersKey) >= num(env.GLOBAL_DAILY_ANSWERS, 150)) { await release(); await stat('cap'); return capacity('day', secondsToMidnight(now(), tz)); }
 
-    // Una respuesta de FinAgent = varios pedidos al modelo (herramientas, corrección), pero cuenta como UNA consulta: se descuenta en el primero.
+    // Una respuesta de Fygen = varios pedidos al modelo (herramientas, corrección), pero cuenta como UNA consulta: se descuenta en el primero.
     let turnId: string | undefined, pinned: string | undefined, ticket: Ticket | undefined;
     let remaining: { day: number; month: number } | undefined;
     if (b.turn) {

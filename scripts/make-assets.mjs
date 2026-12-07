@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 
 mkdirSync('assets', { recursive: true });
 const BRASS = '#D6B26A', INK = '#121316';
-// La "F" de FinAgent (misma figura que src/ui/logo.ts), centrada en un lienzo de 1024.
+// La "F" de Fygen (misma figura que src/ui/logo.ts), centrada en un lienzo de 1024.
 const mark = (scale) => `<g transform="translate(512 512) scale(${scale}) translate(-42.6 -50)"><path d="M0 100H22V56H56L66.8 38H22V22H72L85.2 0H0Z" fill="${BRASS}"/></g>`;
 const svg = (size, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`);
 

@@ -49,7 +49,7 @@ check('escenario: calcula "Hoy" y "Con tus supuestos" y cambia al mover los supu
 check('aclara que no es una predicción', /no una predicción/.test(await text(p, '.overlay .ov-body')));
 await shot(p, 'P3-escenario');
 await capturePdf(p); await click(p, '#c-pdf'); let pdf = await waitPdf(p);
-check('el escenario se guarda en un PDF válido', pdf.head.startsWith('%PDF-1.4') && pdf.tail.includes('%%EOF') && pdf.size > 1500 && /^FinAgent_cartera_\d{4}-\d{2}-\d{2}\.pdf$/.test(pdf.name), JSON.stringify(pdf));
+check('el escenario se guarda en un PDF válido', pdf.head.startsWith('%PDF-1.4') && pdf.tail.includes('%%EOF') && pdf.size > 1500 && /^Fygen_cartera_\d{4}-\d{2}-\d{2}\.pdf$/.test(pdf.name), JSON.stringify(pdf));
 await click(p, '#c-mode [data-m="savings"]'); await sleep(300);
 await fill(p, '#s-ini', '1000'); await fill(p, '#s-mon', '200'); await fill(p, '#s-rate', '0'); await fill(p, '#s-inf', '0'); await fill(p, '#s-yrs', '1'); await sleep(200);
 const sv = await text(p, '#s-out');
@@ -84,7 +84,7 @@ check('quitar una posición la saca de la lista y de lo guardado', (await p.$$('
 await p.evaluate(() => document.querySelector('#p-rows .wrow').click()); await p.waitForSelector('.act-row', { timeout: 3000 });
 await p.evaluate(() => [...document.querySelectorAll('.act-row')].find((b) => /Ver el activo/.test(b.textContent)).click()); await p.waitForSelector('#a-pdf', { timeout: 6000 }); await sleep(1500);
 await capturePdf(p); await click(p, '#a-pdf'); pdf = await waitPdf(p);
-check('desde un activo se guarda su informe en PDF válido, con el símbolo en el nombre', pdf.head.startsWith('%PDF-1.4') && /^FinAgent_AAPL_\d{4}-\d{2}-\d{2}\.pdf$/.test(pdf.name), JSON.stringify(pdf));
+check('desde un activo se guarda su informe en PDF válido, con el símbolo en el nombre', pdf.head.startsWith('%PDF-1.4') && /^Fygen_AAPL_\d{4}-\d{2}-\d{2}\.pdf$/.test(pdf.name), JSON.stringify(pdf));
 await shot(p, 'P5-activo');
 
 // otros idiomas

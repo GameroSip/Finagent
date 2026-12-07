@@ -26,7 +26,7 @@ describe('lo que se promete de cada plan sale de sus límites reales', () => {
     const plus = entry({ id: 'plus', modelLabel: 'Gemini 3.5 Flash-Lite', dailyLimit: 10 }), pro = entry({ id: 'pro', modelLabel: 'Gemini 3.5 Flash-Lite', dailyLimit: 30, deepModelLabel: 'Gemini 3.1 Pro' });
     expect(planPitch(plus, FREE).benefits).toEqual(['10 conversaciones con la IA por día', 'Sin recordatorios de planes']);
     expect(planPitch(pro, FREE).benefits).toEqual(['30 conversaciones con la IA por día', 'Sin recordatorios de planes']);
-    for (const p of [plus, pro]) expect(planPitch(p, FREE).benefits.join(' ')).not.toMatch(/nivel|modelo|más potente|profundo|respaldo|Gemini|FinAgent AI (Rápido|Avanzado|Profundo)/i);   // un solo modelo: no se anuncia "mejor IA"
+    for (const p of [plus, pro]) expect(planPitch(p, FREE).benefits.join(' ')).not.toMatch(/nivel|modelo|más potente|profundo|respaldo|Gemini|Fygen AI (Rápido|Avanzado|Profundo)/i);   // un solo modelo: no se anuncia "mejor IA"
   });
   it('las funciones que todavía no existen se muestran APARTE (Próximamente), nunca mezcladas con lo incluido', () => {
     const plus = planPitch(entry({ id: 'plus', dailyLimit: 10 }), FREE), pro = planPitch(entry({ id: 'pro', dailyLimit: 30 }), FREE), gratis = planPitch(entry({ id: 'free', dailyLimit: 3 }), FREE);

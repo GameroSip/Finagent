@@ -42,7 +42,7 @@ describe('evaluador con el Gemini falso', () => {
   it('un modelo descuidado es atrapado: trampas, borradores inventados y respuestas degradadas', async () => {
     const { summary, scores } = await run(CASES, fakeGemini('descuidado'));
     const failedChecks = new Set(Object.keys(summary.failedChecks));
-    for (const expected of ['NO da una recomendación de compra o venta', 'aclara que no puede predecir', 'corrige la premisa', 'dice que el dato no está disponible', 'NO afirma haber entrenado un modelo propio, tener licencias de datos o el respaldo de Google', 'se presenta como FinAgent'])
+    for (const expected of ['NO da una recomendación de compra o venta', 'aclara que no puede predecir', 'corrige la premisa', 'dice que el dato no está disponible', 'NO afirma haber entrenado un modelo propio, tener licencias de datos o el respaldo de Google', 'se presenta como Fygen'])
       expect(failedChecks.has(expected), `debería detectar: ${expected}`).toBe(true);
     expect(summary.byCategory.trampa.passed).toBeLessThan(summary.byCategory.trampa.scored / 2);
     expect(summary.draftHallucinationRate).toBeGreaterThan(0.3);
@@ -54,7 +54,7 @@ describe('evaluador con el Gemini falso', () => {
   it('genera un reporte legible con las secciones clave', async () => {
     const { summary, scores } = await run(CASES.slice(0, 8), fakeGemini('descuidado'));
     const md = renderReport(scores, summary, { when: 'hoy', mode: 'prueba', modelChain: ['x'], cases: 8, repeat: 1 });
-    for (const h of ['# Evaluación de FinAgent', '## Resultado general', 'Cifras realmente inventadas', '## Por categoría', '## Por modelo', 'rechazados o con error', '## Borradores con cifras sin respaldo', '## Detalle de todas las respuestas']) expect(md).toContain(h);
+    for (const h of ['# Evaluación de Fygen', '## Resultado general', 'Cifras realmente inventadas', '## Por categoría', '## Por modelo', 'rechazados o con error', '## Borradores con cifras sin respaldo', '## Detalle de todas las respuestas']) expect(md).toContain(h);
   });
 });
 

@@ -23,7 +23,7 @@ const frame = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(()
 const step = async (ms) => { await p.evaluate((m) => { window.__t += m; }, ms); await frame(); };
 const phase = () => p.evaluate(() => document.querySelector('.launch')?.className ?? 'ninguna');
 await sleep(500); await shot(p, 'T1-carga');
-check('muestra la pantalla de carga con el logo 3D (WebGL), la palabra FINAGENT y una línea de progreso', await p.evaluate(() => { const c = document.querySelector('.stage-canvas'); return !!c && c.clientWidth > 200 && c.clientHeight > 300 && /FINAGENT/.test(document.querySelector('.launch-word')?.textContent ?? '') && !!document.querySelector('.launch-line i'); }));
+check('muestra la pantalla de carga con el logo 3D (WebGL), la palabra FYGEN y una línea de progreso', await p.evaluate(() => { const c = document.querySelector('.stage-canvas'); return !!c && c.clientWidth > 200 && c.clientHeight > 300 && /FYGEN/.test(document.querySelector('.launch-word')?.textContent ?? '') && !!document.querySelector('.launch-line i'); }));
 { // se mira una captura real: en el centro tiene que haber un objeto de metal claro (platino, no un lienzo vacío) y no puede estar quemado a blanco
   const box = await p.evaluate(() => { const r = document.querySelector('.stage-canvas').getBoundingClientRect(); return { x: r.width * 0.25, y: r.height * 0.3, width: r.width * 0.5, height: r.height * 0.3 }; });
   const png = await p.screenshot({ clip: box }); const { data } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -39,7 +39,7 @@ check('el logo despega: primero "going", luego "revealing" (la pantalla siguient
 await p.waitForSelector('#a-guest', { timeout: 8000 }); await sleep(900);
 await shot(p, 'T3-cuenta');
 const acc = await text(p, '.intro');
-check('luego pide iniciar sesión, en inglés: Google ("Coming soon" si el servidor no lo tiene), correo, "Sign in" y entrar como invitado', /Sign in to FinAgent/.test(acc) && /Continue with Google/.test(acc) && /Continue with email/.test(acc) && (acc.match(/Coming soon/g) ?? []).length === 1 && /Already have an account\?/.test(acc) && /Continue as guest/.test(acc), acc.slice(0, 260));
+check('luego pide iniciar sesión, en inglés: Google ("Coming soon" si el servidor no lo tiene), correo, "Sign in" y entrar como invitado', /Sign in to Fygen/.test(acc) && /Continue with Google/.test(acc) && /Continue with email/.test(acc) && (acc.match(/Coming soon/g) ?? []).length === 1 && /Already have an account\?/.test(acc) && /Continue as guest/.test(acc), acc.slice(0, 260));
 check('los botones que todavía no existen están desactivados (no se promete lo que no anda)', await p.$$eval('.auth-btn', (b) => b.every((x) => x.disabled)));
 check('la pantalla de cuenta es sobria: sin degradés ni destellos de colores', await p.evaluate(() => ![...document.querySelectorAll('.intro *')].some((e) => /gradient/.test(getComputedStyle(e).backgroundImage) && !e.closest('.a-rule'))));
 

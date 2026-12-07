@@ -154,7 +154,7 @@ await p.close();
 M.resetApi();
 p = await newPage({ key: '', intro: false, analytics: '0', lang: 'es', clean: true, extra: { 'finagent.days.v1': JSON.stringify(days.slice(0, 2)) } });
 await p.waitForSelector('.tabbar', { timeout: 20000 }); await p.waitForSelector('.nps-grid', { timeout: 12000 }).catch(() => {}); await sleep(300);
-check('con 3 días de uso (2 previos + hoy) pregunta "¿Qué tan probable es que recomiendes FinAgent a un amigo?" de 0 a 10', await has(p, '.nps-grid') && (await p.$$('.nps-grid .chip')).length === 11 && /recomiendes FinAgent/.test(await text(p, '.plan-sheet')));
+check('con 3 días de uso (2 previos + hoy) pregunta "¿Qué tan probable es que recomiendes Fygen a un amigo?" de 0 a 10', await has(p, '.nps-grid') && (await p.$$('.nps-grid .chip')).length === 11 && /recomiendes Fygen/.test(await text(p, '.plan-sheet')));
 await shot(p, 'B7-recomendacion');
 check('no se puede enviar sin elegir un puntaje', await p.$eval('#nps-send', (b) => b.disabled));
 await p.evaluate(() => document.querySelector('.nps-grid .chip[data-s="9"]').click()); await click(p, '#nps-send'); await until(() => M.apiState.feedback.length === 1);

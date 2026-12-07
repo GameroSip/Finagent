@@ -11,7 +11,7 @@ import { ADMIN, makeServer } from './helpers/make-server';
 
 type Srv = Awaited<ReturnType<typeof makeServer>>;
 
-/** La app habla con "https://api.test" y ese pedido lo atiende el servidor real de FinAgent (en memoria); el resto, los datos congelados. */
+/** La app habla con "https://api.test" y ese pedido lo atiende el servidor real de Fygen (en memoria); el resto, los datos congelados. */
 function bridge(s: Srv, opts: { down?: boolean } = {}) {
   setHttp(async (req: HttpRequest) => {
     const u = new URL(req.url);
@@ -115,7 +115,7 @@ describe('capacidad: explica qu茅 pas贸 en vez de "Mucha demanda, reintentando鈥
     const err = await newAgent().ask(ASK).catch((e) => e);
     expect(err).toMatchObject({ kind: 'capacity', scope: 'day' });
     const m = busyMessage(err);
-    expect(m).toContain('Hoy se agot贸 la capacidad gratuita de FinAgent');
+    expect(m).toContain('Hoy se agot贸 la capacidad gratuita de Fygen');
     expect(m).toContain('no se descont贸');
     expect(m).toContain('capacidad reservada');
   });
@@ -136,7 +136,7 @@ describe('capacidad: explica qu茅 pas贸 en vez de "Mucha demanda, reintentando鈥
     await settle();
     expect(quotaInfo().remaining?.day).toBe(3);
     expect((await fetchMe()).remaining?.day).toBe(3);
-  });
+  }, 30_000);   // la app espera la pausa corta que indica el servidor y reintenta una vez antes de mostrar el error
   it('si la IA inventa una cifra, nunca se muestra (el verificador sigue en el tel茅fono)', async () => {
     let n = 0;
     const s = await makeServer({ gemini: async () => ({ status: 200, text: JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: n++ < 2 ? 'Apple rinde 24.572% anual.' : 'No tengo ese dato.' }] } }] }) }) });

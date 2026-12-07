@@ -41,7 +41,7 @@ export function parseLink(s: unknown): DeepLink | null {
 // ---------------------------------------------------------------- textos (la clave es el texto en español: se traduce con src/i18n)
 export const NOTIFY_TEXTS = {
   aiProgressTitle: 'Análisis en curso',
-  aiProgressBody: 'FinAgent está analizando y verificando cifras…',
+  aiProgressBody: 'Fygen está analizando y verificando cifras…',
   aiDoneTitle: 'Análisis listo · Cifras verificadas',
   aiDoneBody: 'Tocá para ver la respuesta.',
   aiFailTitle: 'La respuesta no se completó',

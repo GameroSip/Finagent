@@ -3,7 +3,7 @@
 // inserta con textContent (nunca innerHTML), así que nada de lo que venga del servidor puede ejecutarse.
 export const ADMIN_HTML = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Panel de FinAgent</title>
+<title>Panel de Fygen</title>
 <style>
 :root{color-scheme:light dark;--bg:#0b0f14;--card:#141b24;--tx:#e8eef5;--mu:#8da0b3;--ac:#3ddc97;--bd:#243040}
 @media(prefers-color-scheme:light){:root{--bg:#f4f6f9;--card:#fff;--tx:#0e1621;--mu:#5b6b7c;--ac:#0a8f5b;--bd:#dde3ea}}
@@ -15,7 +15,7 @@ button{background:var(--ac);color:#04140d;border:0;font-weight:650;cursor:pointe
 .codes{font:600 15px ui-monospace,monospace;white-space:pre;overflow:auto;background:var(--bg);padding:10px;border-radius:9px;margin-top:10px}.mu{color:var(--mu);font-size:13px}.err{color:#ff6b6b}.big{font-size:22px;font-weight:700}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 </style></head><body>
-<h1>Panel de FinAgent</h1>
+<h1>Panel de Fygen</h1>
 <div class="card" id="login"><h2>Ingresar</h2><label for="tok">Token de administrador</label><input id="tok" type="password" autocomplete="off" placeholder="El ADMIN_TOKEN del servidor"><button id="go">Entrar</button><p class="mu err" id="lerr"></p></div>
 <div id="app" hidden>
  <div class="card"><h2>Uso y costo (últimos 7 días)</h2><div class="kpis" id="kpis"></div><div style="overflow:auto"><table id="byday"></table></div><p class="mu" id="top"></p><button class="sec" id="refresh">Actualizar</button></div>
@@ -81,7 +81,7 @@ function renderBeta(m){const o=$('b-out');o.replaceChildren();
  tbl(o,['Herramienta','Usos','Personas'],a.tools.map(t=>[t.name,t.uses,t.users]));
  sec(o,'Tiempo de respuesta por nivel','Mediana y p90 de lo que tarda cada respuesta completa (incluye las consultas a herramientas). Si el nivel Avanzado tarda mucho más que el Rápido, el razonamiento o el límite de espera necesitan ajuste.');
  tbl(o,['Nivel','Mediana','p90','Respuestas'],[['Rápido',a.latencyByTier.rapido],['Avanzado',a.latencyByTier.avanzado],['Profundo',a.latencyByTier.profundo]].map(r=>[r[0],r[1]?(r[1].median/1000).toFixed(1)+' s':'—',r[1]?(r[1].p90/1000).toFixed(1)+' s':'—',r[1]?r[1].n:0]));
- sec(o,'Nivel que respondió','Pedidos a Gemini por nivel de FinAgent AI. En los planes de pago el nivel esperado es Avanzado: si contesta el Rápido, el nivel del plan estaba saturado o no disponible.');
+ sec(o,'Nivel que respondió','Pedidos a Gemini por nivel de Fygen AI. En los planes de pago el nivel esperado es Avanzado: si contesta el Rápido, el nivel del plan estaba saturado o no disponible.');
  tbl(o,['Nivel','Pedidos','% del total'],[['Rápido',a.tiers.calls.rapido],['Avanzado',a.tiers.calls.avanzado],['Profundo',a.tiers.calls.profundo],['Otro / desconocido',a.tiers.calls.otro]].map(r=>[r[0],r[1],a.tiers.total?(r[1]*100/a.tiers.total).toFixed(0)+' %':'—']));
  kv(o,[['Planes de pago: pedidos respondidos con el nivel Rápido (respaldo)',pct(a.tiers.paidFellBack)]]);
  if(a.unusedTools.length)o.appendChild(mk('p','Herramientas que nadie usó: '+a.unusedTools.join(', '),'mu'));

@@ -1,5 +1,5 @@
 // Perfil de inversión que la persona cuenta en un cuestionario rápido (estrategia, riesgo, plazo, objetivo). Vive solo en el teléfono.
-// Sirve para que FinAgent ordene los escenarios a favor y en contra según ese perfil; nunca para decir "comprá" o "vendé".
+// Sirve para que Fygen ordene los escenarios a favor y en contra según ese perfil; nunca para decir "comprá" o "vendé".
 import { t } from './i18n';
 
 export type ProfileKey = 'strategy' | 'risk' | 'horizon' | 'goal';
@@ -13,7 +13,7 @@ export const PROFILE_QUESTIONS: ProfileQuestion[] = [
   { key: 'goal', multi: true, icon: 'sparkles', title: '¿Cuál es tu objetivo?', options: ['Cuidar mis ahorros', 'Hacer crecer mi capital', 'Generar ingresos', 'Aprender y probar'] },
 ];
 export const OTHER_LABEL = 'Otra respuesta…';
-export const PROFILE_UI2 = ['Tu perfil', 'Podés elegir varias', 'Elegí una', 'O escribí la tuya', 'Siguiente', 'Atrás', 'Pregunta {i} de {n}', 'Completar mi perfil', 'Cerrar cuestionario', 'Perfil guardado en este teléfono', 'Sin perfil guardado', 'Se completa cuando preguntás si te conviene algo', '¿Borrar tu perfil de inversión?', 'La próxima vez que preguntes si te conviene algo, FinAgent te va a volver a preguntar.', 'Perfil borrado'];
+export const PROFILE_UI2 = ['Tu perfil', 'Podés elegir varias', 'Elegí una', 'O escribí la tuya', 'Siguiente', 'Atrás', 'Pregunta {i} de {n}', 'Completar mi perfil', 'Cerrar cuestionario', 'Perfil guardado en este teléfono', 'Sin perfil guardado', 'Se completa cuando preguntás si te conviene algo', '¿Borrar tu perfil de inversión?', 'La próxima vez que preguntes si te conviene algo, Fygen te va a volver a preguntar.', 'Perfil borrado'];
 export const PROFILE_UI = ['Para ayudarte mejor, contame un poco sobre vos', 'Tocá una opción o escribí la tuya. Es solo para ordenar los escenarios; lo guardo en tu teléfono.', 'Escribí tu respuesta', 'Listo', 'Ahora no', 'Mi perfil: estrategia {s}; riesgo {r}; plazo {h}; objetivo {g}.', 'Con este perfil, explicame los escenarios a favor y en contra para mi caso, sin decirme que compre o venda.', 'Perfil guardado'];
 /** Todos los textos del cuestionario (para la prueba de traducciones). */
 export const PROFILE_TEXTS: string[] = [...PROFILE_QUESTIONS.flatMap((q) => [q.title, ...q.options]), OTHER_LABEL, ...PROFILE_UI, ...PROFILE_UI2];

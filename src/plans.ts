@@ -1,4 +1,4 @@
-// Planes de uso de FinAgent (para el servidor): qué modelo usa cada plan, cuántas consultas puede hacer y con qué límites.
+// Planes de uso de Fygen (para el servidor): qué modelo usa cada plan, cuántas consultas puede hacer y con qué límites.
 // Los límites se cuentan en el SERVIDOR (los de Google son por proyecto, no por usuario: un solo usuario podría agotarles el cupo a todos).
 // Los valores son una propuesta inicial para ajustar con costos reales de la beta.
 
@@ -23,17 +23,17 @@ export interface Plan {
 }
 
 export const PLANS: Record<PlanId, Plan> = {
-  free: { id: 'free', label: 'Gratis', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: [], available: true, thinking: 'minimal', dailyLimit: 3, monthlyLimit: 90, deepMonthlyLimit: 0, maxToolSteps: 3, maxOutputTokens: 700,
+  free: { id: 'free', label: 'Gratis', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: ['gemini-3.1-flash-lite'], available: true, thinking: 'minimal', dailyLimit: 3, monthlyLimit: 90, deepMonthlyLimit: 0, maxToolSteps: 3, maxOutputTokens: 700,
     blurb: 'Respuestas rápidas, todos los días.' },
   // Los planes de pago son una PROPUESTA preliminar (el precio no está definido y todavía no se pueden contratar): sirven para mostrar qué vendría y medir el interés.
-  plus: { id: 'plus', label: 'Plus', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: [], available: false, thinking: 'minimal', dailyLimit: 10, monthlyLimit: 200, deepMonthlyLimit: 0, maxToolSteps: 5, maxOutputTokens: 1200,
+  plus: { id: 'plus', label: 'Plus', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: ['gemini-3.1-flash-lite'], available: false, thinking: 'minimal', dailyLimit: 10, monthlyLimit: 200, deepMonthlyLimit: 0, maxToolSteps: 5, maxOutputTokens: 1200,
     blurb: 'Más conversaciones por día.' },
-  pro: { id: 'pro', label: 'Pro', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: [], deepModel: 'gemini-3.1-pro-preview', deepModelLabel: 'Gemini 3.1 Pro', available: false, thinking: 'minimal', deepThinking: 'medium', dailyLimit: 30, monthlyLimit: 600, deepMonthlyLimit: 30, maxToolSteps: 6, maxOutputTokens: 2000,
+  pro: { id: 'pro', label: 'Pro', model: 'gemini-3.5-flash-lite', modelLabel: 'Gemini 3.5 Flash-Lite', fallbacks: ['gemini-3.1-flash-lite'], deepModel: 'gemini-3.1-pro-preview', deepModelLabel: 'Gemini 3.1 Pro', available: false, thinking: 'minimal', deepThinking: 'medium', dailyLimit: 30, monthlyLimit: 600, deepMonthlyLimit: 30, maxToolSteps: 6, maxOutputTokens: 2000,
     blurb: 'El máximo de conversaciones por día.' },
 };
 export const PLAN_RANK: Record<PlanId, number> = { free: 0, plus: 1, pro: 2 };
 
-/** Texto de contexto para el modelo: así, si el usuario pregunta por su plan o sus límites, FinAgent responde con datos reales y no inventa. */
+/** Texto de contexto para el modelo: así, si el usuario pregunta por su plan o sus límites, Fygen responde con datos reales y no inventa. */
 export function planNote(p: Plan): string {
   const paid = (['plus', 'pro'] as const).filter((x) => !PLANS[x].available).map((x) => PLANS[x].label).join(' y ');
   return `Plan ${p.label}: usa ${p.modelLabel} y permite ${p.dailyLimit} conversaciones por día (${p.monthlyLimit} por mes).` +

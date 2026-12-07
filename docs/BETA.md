@@ -1,4 +1,4 @@
-# Beta de FinAgent: cómo medirla y cómo decidir
+# Beta de Fygen: cómo medirla y cómo decidir
 
 Esta guía explica qué se mide, dónde se ve, cómo se calcula cada número y **con qué criterios decidir si lanzar o si el mercado pide más funciones**. Los criterios están escritos *antes* de tener datos, a propósito: si los fijás después de mirar los números, tendés a elegir los que te dan la razón.
 

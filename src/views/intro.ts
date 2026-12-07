@@ -18,7 +18,7 @@ const markDone = () => { try { globalThis.localStorage?.setItem(DONE, '1'); } ca
 
 /** Motivo legible cuando falla el arranque (sirve para la pantalla de carga con y sin introducción). */
 export function startupFailure(e: unknown): { text: string; retry: boolean } {
-  if (e instanceof AccessDeniedError) return { text: t('Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.'), retry: false };
+  if (e instanceof AccessDeniedError) return { text: t('Tu acceso a Fygen fue desactivado. Si creés que es un error, escribinos.'), retry: false };
   if (e instanceof ServerBusyError) return { text: busyMessage(e), retry: true };
   return { text: t('No pude preparar tu cuenta. Revisá tu conexión e intentá de nuevo.'), retry: true };
 }
@@ -35,7 +35,7 @@ function art(id: SlideId): string {
       <div class="a-strip dim" data-notrans>${['FX', 'CRIPTO', 'ÍNDICES', 'ORO', 'PETRÓLEO', 'ETF'].map((x) => `<span>${x}</span>`).join('')}</div></div>`;
     case 'verified': return `<div class="art">${notif('AAPL', t('Fuente y fecha'))}<div class="a-table">${rows([['AAPL', '+2,41%', icon('check', 14)], ['BTC-USD', '+0,87%', icon('check', 14)], ['^GSPC', '-0,32%', icon('check', 14)]])}</div><div class="a-cap">${esc(t('Cifras verificadas'))} · ${esc(t('Ejemplo'))}</div></div>`;
     case 'better': return `<div class="art">${notif('+12,3%', t('calculado con herramientas'))}<div class="a-vs"><div><small>${esc(t('IA sin herramientas'))}</small><p class="strike">${esc(t('"Creo que subió un 12%…"'))}</p><small>${esc(t('Sin fuente'))}</small></div>
-      <div class="on"><small data-notrans>FinAgent</small><p>${esc(t('+12,3% (calculado)'))}</p><small>${icon('check', 12)} ${esc(t('Fuente y fecha'))}</small></div></div></div>`;
+      <div class="on"><small data-notrans>Fygen</small><p>${esc(t('+12,3% (calculado)'))}</p><small>${icon('check', 12)} ${esc(t('Fuente y fecha'))}</small></div></div></div>`;
     case 'charts': return `<div class="art"><svg viewBox="0 0 280 120" width="100%" aria-hidden="true">${[[18, 70, 96, 82, 1], [40, 78, 102, 88, 0], [62, 58, 88, 66, 1], [84, 48, 74, 56, 1], [106, 54, 80, 62, 0], [128, 40, 64, 46, 1], [150, 30, 56, 36, 1], [172, 36, 62, 52, 0], [194, 24, 46, 32, 1]]
       .map(([x, hi, lo, c, up]) => `<line x1="${x}" x2="${x}" y1="${hi}" y2="${lo}" stroke="currentColor" stroke-width="1" opacity=".7"/><rect x="${x - 5}" y="${Math.min(hi + 8, c)}" width="10" height="${Math.abs(c - hi - 8) + 12}" fill="${up ? 'var(--up)' : 'var(--down)'}"/>`).join('')}
       <line x1="10" x2="270" y1="56" y2="56" stroke="var(--brand)" stroke-dasharray="3 4"/><text x="272" y="52" text-anchor="end" fill="var(--brand)" font-size="8" font-family="IBM Plex Mono">61,8%</text></svg></div>`;
@@ -62,7 +62,7 @@ export function mountIntro(root: HTMLElement, o: IntroOpts): void {
     if (!cur) { render(); return; }
     cur.classList.add('screen-out'); setTimeout(render, 190);
   };
-  const top = () => `<div class="s-top">${markSvg(20)}<span data-notrans>FinAgent</span></div>`;
+  const top = () => `<div class="s-top">${markSvg(20)}<span data-notrans>Fygen</span></div>`;
 
   // ---------------------------------------------------------------- 2) cuenta
   function account() {
@@ -71,7 +71,7 @@ export function mountIntro(root: HTMLElement, o: IntroOpts): void {
       const b = el.querySelector<HTMLButtonElement>('#a-google'); if (b && googleAvailable()) { b.disabled = false; b.querySelector('em')?.remove(); }
       const m = el.querySelector<HTMLButtonElement>('#a-email'); if (m && accountsAvailable()) { m.disabled = false; m.querySelector('em')?.remove(); el.querySelector<HTMLElement>('#a-login-row')?.removeAttribute('hidden'); }
     });
-    el.innerHTML = `<div class="screen screen-in">${top()}<div class="s-main"><h1 class="s-giant">${esc(t('Entrá a FinAgent'))}</h1><p class="s-lead">${esc(t('Tu cuenta guarda tu plan y tus límites diarios.'))}</p>
+    el.innerHTML = `<div class="screen screen-in">${top()}<div class="s-main"><h1 class="s-giant">${esc(t('Entrá a Fygen'))}</h1><p class="s-lead">${esc(t('Tu cuenta guarda tu plan y tus límites diarios.'))}</p>
       <div id="a-err" class="error-box hide" style="margin:20px 0 0"></div>
       <button class="pill-main" id="a-google" ${googleAvailable() ? '' : 'disabled'}><svg class="g-logo" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>${esc(t('Continuar con Google'))}</span>${googleAvailable() ? '' : `<em>${esc(t('Próximamente'))}</em>`}</button>
       <div class="s-or"><span>${esc(t('o'))}</span></div>
@@ -92,7 +92,7 @@ export function mountIntro(root: HTMLElement, o: IntroOpts): void {
         const p = accountProfile();
         if (p && !p.complete) openAuth({ start: 'complete', profile: p, suggestName: googleSuggestedName(), onDone: () => show(language) }); else show(language);
       }
-      catch (e) { showErr(e instanceof GoogleError ? googleMessage(e) : e instanceof AccessDeniedError ? t('Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.') : t('No pude iniciar sesión con Google. Intentá de nuevo en un momento.')); }
+      catch (e) { showErr(e instanceof GoogleError ? googleMessage(e) : e instanceof AccessDeniedError ? t('Tu acceso a Fygen fue desactivado. Si creés que es un error, escribinos.') : t('No pude iniciar sesión con Google. Intentá de nuevo en un momento.')); }
     };
   }
 

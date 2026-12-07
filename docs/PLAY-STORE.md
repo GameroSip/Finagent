@@ -1,4 +1,4 @@
-# Publicar FinAgent en Google Play: guía paso a paso
+# Publicar Fygen en Google Play: guía paso a paso
 
 Pensada para una **prueba abierta** con buen lanzamiento. Marca qué hace cada parte: 🤖 ya está hecho en el repositorio, 👤 lo hacés vos.
 Reglas verificadas en noviembre de 2026; Google las cambia seguido, así que ante la duda mandan las páginas de ayuda de Play Console.
@@ -20,17 +20,18 @@ Una cuenta **personal creada después del 13/11/2023** debe completar la etapa 2
 ### 0.1 Cuenta de desarrollador 👤
 1. Entrá a `play.google.com/console` con la cuenta de Google que quieras usar **para siempre** con la app.
 2. Pagá los 25 USD (una sola vez), elegí cuenta *personal* u *organización* y verificá tu identidad con tu documento.
+3. **Nombre del desarrollador** (el que se ve en la tienda debajo del nombre de la app): `Fygen Labs`. Con cuenta *personal* Google igual verifica tu nombre real, pero el nombre público puede ser «Fygen Labs».
 
 ### 0.2 Nombre del paquete 👤
-La app usa `com.finagent.app`. **Una vez subida, no se puede cambiar.** Antes de seguir, confirmá que esté libre (Play Console te avisa al crear la app) y decidí si querés otro (se cambia en `capacitor.config.ts`, campo `appId`). Tampoco olvides la búsqueda de marca de «FinAgent».
+La app usa `com.fygenlabs.fygen`. **Una vez subida, no se puede cambiar.** Antes de seguir, confirmá que esté libre (Play Console te avisa al crear la app) y decidí si querés otro (se cambia en `capacitor.config.ts`, campo `appId`). Tampoco olvides la búsqueda de marca de «Fygen».
 
 ### 0.3 Clave de subida (para firmar el AAB) 👤
 Play firma la app con su propia clave (*Play App Signing*); vos firmás cada paquete con una **clave de subida** que, si la perdés, Google puede restablecer.
 1. Abrí **Google Cloud Shell** (`shell.cloud.google.com`, gratis con tu cuenta de Google).
 2. Pegá esto y contestá las preguntas (**anotá las dos contraseñas**; usá la misma para ambas si querés):
-   `keytool -genkeypair -v -keystore finagent-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
-3. **Guardá una copia** del archivo: en Cloud Shell, menú ⋮ → *Download* → `finagent-upload.jks`.
-4. Convertilo a texto: `base64 -w0 finagent-upload.jks` y copiá todo el resultado.
+   `keytool -genkeypair -v -keystore fygen-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+3. **Guardá una copia** del archivo: en Cloud Shell, menú ⋮ → *Download* → `fygen-upload.jks`.
+4. Convertilo a texto: `base64 -w0 fygen-upload.jks` y copiá todo el resultado.
 5. En `github.com/GameroSip/Finagent/settings/secrets/actions` creá 4 secretos:
    | Secreto | Valor |
    |---|---|
@@ -61,7 +62,7 @@ En `wrangler.toml` ya está `NEW_ACCOUNTS_PER_IP_DAY = "30"` (las operadoras mó
 ## Etapa 1 y siguientes · En Play Console
 
 ### 1. Crear la app 👤
-*Crear app* → nombre **FinAgent**, idioma **Español (Argentina)**, **App** (no juego), **Gratis**. Aceptá las declaraciones.
+*Crear app* → nombre **Fygen**, idioma **Español (Argentina)**, **App** (no juego), **Gratis**. Aceptá las declaraciones.
 
 ### 2. Contenido de la app (*Política y programas → Contenido de la app*) 👤
 | Sección | Qué responder |
@@ -83,31 +84,31 @@ En `wrangler.toml` ya está `NEW_ACCOUNTS_PER_IP_DAY = "30"` (las operadoras mó
 | ID de dispositivo u otros ID | Sí (identificador aleatorio) | No | Obligatorio para la cuenta anónima |
 | Actividad en la app (interacciones) | Sí, **opcional** | No | Solo si la persona acepta las estadísticas |
 | Contenido generado por el usuario (consultas al asistente) | Sí (se transmite) | **Sí, con Google (Gemini)** | Se procesa de forma efímera: no se guarda en el servidor |
-| Audio (dictado) | No lo recibe FinAgent: lo convierte en texto el reconocimiento de voz de Android | No (lo hace el servicio de voz del sistema) | Permiso RECORD_AUDIO solo al tocar el micrófono; el texto se envía únicamente si la persona lo manda |
+| Audio (dictado) | No lo recibe Fygen: lo convierte en texto el reconocimiento de voz de Android | No (lo hace el servicio de voz del sistema) | Permiso RECORD_AUDIO solo al tocar el micrófono; el texto se envía únicamente si la persona lo manda |
 | Audio y fotos o archivos | Sí, **solo cuando la persona los envía** (micrófono o adjuntar) | **Sí, con Google (Gemini)** | Se procesan de forma efímera, sin guardarse; hay un aviso previo. Permiso RECORD_AUDIO solo al tocar el micrófono |
 | Contenido generado por el usuario (comentarios y reportes) | Sí, opcional | No | Los envía la persona a propósito |
 Cifrado en tránsito: **Sí**. Solicitud de eliminación: **Sí** (en la app y en la web). No se vende ningún dato. Revisalo con tu abogado: Google compara esto con lo que la app hace realmente.
 
-**Declaración de funciones financieras:** Google exige completarla en toda app y revisa que sea exacta; <https://support.google.com/googleplay/android-developer/answer/13849271>. FinAgent **no opera, no guarda fondos, no presta y no asesora de forma personalizada**: muestra información de mercado y explica datos con IA. Declaralo con exactitud (elegí la opción que más se acerque y, si hay «Otra», describí: *información de mercado y análisis educativo; sin operaciones ni asesoramiento personalizado*). Hay desarrolladores a los que rechazaron esta declaración por inexacta: **que la revise tu abogado** y mantené coherentes la ficha, la política y las notas de revisión.
+**Declaración de funciones financieras:** Google exige completarla en toda app y revisa que sea exacta; <https://support.google.com/googleplay/android-developer/answer/13849271>. Fygen **no opera, no guarda fondos, no presta y no asesora de forma personalizada**: muestra información de mercado y explica datos con IA. Declaralo con exactitud (elegí la opción que más se acerque y, si hay «Otra», describí: *información de mercado y análisis educativo; sin operaciones ni asesoramiento personalizado*). Hay desarrolladores a los que rechazaron esta declaración por inexacta: **que la revise tu abogado** y mantené coherentes la ficha, la política y las notas de revisión.
 
-**Notas para el revisor** (campo *Instrucciones de acceso / notas*): «FinAgent es una herramienta informativa y educativa de mercados con un asistente de IA. No permite operar, no guarda fondos y no brinda asesoramiento personalizado. No requiere iniciar sesión. Cada respuesta del asistente tiene un botón Reportar. La cuenta se puede eliminar en Ajustes → Eliminar mi cuenta y mis datos.»
+**Notas para el revisor** (campo *Instrucciones de acceso / notas*): «Fygen es una herramienta informativa y educativa de mercados con un asistente de IA. No permite operar, no guarda fondos y no brinda asesoramiento personalizado. No requiere iniciar sesión. Cada respuesta del asistente tiene un botón Reportar. La cuenta se puede eliminar en Ajustes → Eliminar mi cuenta y mis datos.»
 
 ### 3. Ficha de la tienda 👤 (textos listos)
-- **Nombre:** FinAgent
+- **Nombre:** Fygen
 - **Descripción breve (≤80):** `Mercados, gráficos y asistente de IA con fuentes. Información educativa.`  (72 caracteres)
-- **Descripción completa** (1458 caracteres de 4.000):
+- **Descripción completa** (1449 caracteres de 4.000):
 ```
-FinAgent te ayuda a entender los mercados sin que nada te empuje a operar.
+Fygen te ayuda a entender los mercados sin que nada te empuje a operar.
 
 • Mercados del mundo: índices, acciones, ETF, criptomonedas, divisas y materias primas, con gráficos y herramientas técnicas.
 • Contexto argentino: dólar y brecha, riesgo país y CEDEARs.
-• FinAgent AI: nuestro asistente, construido sobre Gemini de Google. Responde con datos consultados en el momento, muestra la fuente y la fecha de cada cifra y quita las que no puede respaldar.
+• Fygen AI: nuestro asistente, construido sobre Gemini de Google. Responde con datos consultados en el momento, muestra la fuente y la fecha de cada cifra y quita las que no puede respaldar.
 • Movimiento esperado de la semana: un rango de volatilidad calculado con un modelo que probamos con datos históricos. No predice hacia dónde irá el precio.
 • Termómetro de tensión: cuenta señales de estrés de un activo y muestra qué pasó históricamente después.
 • Mi plan: escribí qué vas a hacer cuando haya tensión; queda solo en tu teléfono.
 • En español, inglés y portugués.
 
-IMPORTANTE: FinAgent es una herramienta de información con fines educativos. No es asesoramiento de inversión, no recomienda comprar ni vender, no permite operar y no predice precios. Los datos pueden tener demora o errores y la IA puede equivocarse: tomá tus decisiones con criterio propio.
+IMPORTANTE: Fygen es una herramienta de información con fines educativos. No es asesoramiento de inversión, no recomienda comprar ni vender, no permite operar y no predice precios. Los datos pueden tener demora o errores y la IA puede equivocarse: tomá tus decisiones con criterio propio.
 
 VERSIÓN BETA: estamos probando la aplicación y puede tener errores. Tus consultas al asistente se procesan en nuestro servidor y se envían a Google (Gemini) para generar la respuesta; no guardamos su texto. Tus chats, favoritos y cartera quedan en tu teléfono. Podés eliminar tu cuenta y tus datos cuando quieras desde Ajustes.
 ```
@@ -123,7 +124,7 @@ VERSIÓN BETA: estamos probando la aplicación y puede tener errores. Tus consul
 1. *Pruebas → Prueba cerrada → Crear pista* y una lista de testers (correos o un Google Group).
 2. Reclutá **20 a 30 personas**: el mínimo es 12 inscriptas **14 días seguidos**, y si algunas se bajan antes, el contador puede frenarse o reiniciarse.
 3. Subí el `.aab` (con un `versionCode` mayor) y compartí el enlace de inscripción.
-4. Mensaje para los testers: «Instalá FinAgent desde este enlace con tu cuenta de Google y dejalo instalado 14 días. Abrilo cada 2 o 3 días. Si algo falla o falta, contanos en Ajustes → Contanos.»
+4. Mensaje para los testers: «Instalá Fygen desde este enlace con tu cuenta de Google y dejalo instalado 14 días. Abrilo cada 2 o 3 días. Si algo falla o falta, contanos en Ajustes → Contanos.»
 5. Mirá tu panel `/admin` (retención, uso, comentarios) y `docs/BETA.md` para decidir.
 
 ### 6. Pedir acceso a producción 👤

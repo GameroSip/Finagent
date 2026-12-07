@@ -1,4 +1,4 @@
-// Duelo: FinAgent vs Gemini a secas vs Gemini con búsqueda de Google, con las mismas preguntas en español e inglés.
+// Duelo: Fygen vs Gemini a secas vs Gemini con búsqueda de Google, con las mismas preguntas en español e inglés.
 //   npm run duel                    todo, con Gemini REAL y datos REALES (necesita GEMINI_API_KEY o evals/.env)
 //   npm run duel -- --lang=es       solo español   |   --lang=en   solo inglés
 //   npm run duel -- --no-search     sin el brazo de búsqueda de Google
@@ -60,7 +60,7 @@ async function main() {
   const rpm = Number(flag('rpm') ?? process.env.EVAL_RPM ?? (fake ? 100000 : 8));
   const search = flag('no-search') === undefined;
   const mode = fake ? 'PRUEBA con modelos falsos y datos congelados' : frozen ? 'Gemini REAL con datos congelados (solo desarrollo)' : 'Gemini REAL con datos de mercado REALES';
-  console.log(`\nDuelo FinAgent — ${mode}\n  preguntas: ${questions.length} × ${langs.join('+')}   búsqueda: ${search ? 'sí' : 'no'}   modelos: ${models.chain.slice(0, 3).join(', ')}\n`);
+  console.log(`\nDuelo Fygen — ${mode}\n  preguntas: ${questions.length} × ${langs.join('+')}   búsqueda: ${search ? 'sí' : 'no'}   modelos: ${models.chain.slice(0, 3).join(', ')}\n`);
 
   const dir = flag('out') ?? join(EVALS_DIR, 'reports');
   mkdirSync(dir, { recursive: true });

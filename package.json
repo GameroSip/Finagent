@@ -3,7 +3,7 @@
   "version": "0.17.0",
   "private": true,
   "type": "module",
-  "description": "FinAgent móvil: agente financiero que corre 100% en el teléfono (sin servidor).",
+  "description": "Fygen móvil: agente financiero que corre 100% en el teléfono (sin servidor).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

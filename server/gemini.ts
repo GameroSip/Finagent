@@ -1,4 +1,4 @@
-// Enrutador de modelos del servidor: llama a Gemini con la clave del negocio, aplica el prompt y las herramientas de FinAgent,
+// Enrutador de modelos del servidor: llama a Gemini con la clave del negocio, aplica el prompt y las herramientas de Fygen,
 // y respeta el modelo FIJO de cada plan (el gratis usa solo el suyo; los de pago pueden tener un respaldo).
 // Distingue "sin capacidad" (el cupo de Gemini se agotó: no es un error, es un límite) de una falla real, para poder explicárselo al usuario.
 import { TASKS, type Task } from '../src/tasks';
@@ -86,8 +86,8 @@ export class ModelRouter {
           try { return { ok: true, model, data: JSON.parse(res.text), switched }; }
           catch { return { ok: false, status: 502, error: 'upstream', detail: 'respuesta ilegible de Gemini' }; }
         }
-        if (timedOut) { // se pasó de tiempo: NO se reintenta el mismo modelo (esperaría otro tanto); se lo aparta un rato y se pasa al siguiente
-          this.cooldown.set(model, { until: this.now() + TIMEOUT_COOLDOWN_MS, scope: 'other' }); note('other', TIMEOUT_COOLDOWN_MS);
+        if (timedOut) { // se pasó de tiempo: NO se reintenta el mismo modelo (esperaría otro tanto); se lo aparta un rato y se pasa al siguiente (si es el último, no se lo aparta)
+          if (!isLast) this.cooldown.set(model, { until: this.now() + TIMEOUT_COOLDOWN_MS, scope: 'other' }); note('other', isLast ? 5_000 : TIMEOUT_COOLDOWN_MS);
           break;
         }
         if (res.status === 429) { // cupo: se aparta el modelo lo que Gemini diga (o 60 s; si es cupo diario, hasta que vuelva)
@@ -106,7 +106,10 @@ export class ModelRouter {
         }
         if (res.status === 400) return { ok: false, status: 502, error: 'upstream', detail: res.text.slice(0, 200) }; // pedido inválido: otro modelo tampoco lo resolvería
         if (attempt === 0) { await this.sleep(400); continue; } // 500/503/red: un reintento corto
-        this.cooldown.set(model, { until: this.now() + 20_000, scope: 'other' }); note('other', 20_000);
+        // Se aparta el modelo un rato solo si hay otro al que pasar: si es el último disponible, apartarlo haría fallar al instante
+        // los pedidos siguientes aunque Google ya se haya recuperado (el próximo pedido lo vuelve a intentar).
+        if (!isLast) this.cooldown.set(model, { until: this.now() + 20_000, scope: 'other' });
+        note('other', isLast ? 5_000 : 20_000);
       }
     }
     const retryAfterSec = Number.isFinite(wait) ? Math.ceil(wait / 1000) : 30;

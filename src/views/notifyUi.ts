@@ -13,13 +13,13 @@ export const NOTIFY_UI_TEXTS = [
   'Termómetro de tensión', 'Cuando cambia el nivel de tensión del S&P 500', 'Alertas de tus activos', 'Las alertas de precio que creaste',
   'Dólar y resumen diario', 'Movimientos fuertes del dólar y un resumen por día', 'Horas de silencio', 'No te avisamos en ese horario (salvo el análisis que pediste)',
   'Desde', 'Hasta', 'Probar notificación', 'Tus alertas de precio', 'No creaste alertas todavía. Abrí un activo y tocá la campana.',
-  'Las notificaciones están bloqueadas para FinAgent. Activalas en los ajustes del teléfono: Aplicaciones → FinAgent → Notificaciones.',
+  'Las notificaciones están bloqueadas para Fygen. Activalas en los ajustes del teléfono: Aplicaciones → Fygen → Notificaciones.',
   'Las notificaciones funcionan en la app instalada en el teléfono.', 'Te mandamos una notificación de prueba', 'No tengo permiso para mostrar notificaciones',
   'Alerta para {name}', 'Precio actual: {p}', 'Sin precio ahora', 'Supera', 'Baja de', 'Se mueve', 'Precio', 'Variación del día (%)',
   'Crear alerta', 'Cancelar', 'Alerta creada', 'Alerta creada. Activá las notificaciones para recibirla.', 'Llegaste al máximo de {n} alertas',
   'Alerta eliminada', 'Supera {v}', 'Baja de {v}', 'Se mueve ±{v} % en el día',
-  'FinAgent revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.',
-  '¿Te avisamos cuando esté lista?', 'Si salís de la app mientras FinAgent analiza, te mandamos un aviso cuando la respuesta esté verificada. Lo podés cambiar en Ajustes.',
+  'Fygen revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.',
+  '¿Te avisamos cuando esté lista?', 'Si salís de la app mientras Fygen analiza, te mandamos un aviso cuando la respuesta esté verificada. Lo podés cambiar en Ajustes.',
   'Ahora no', 'Activar avisos', 'Eliminar alerta', 'Próximamente', 'Ver y borrar las alertas que creaste',
 ];
 
@@ -57,11 +57,11 @@ export function notifySettingsHtml(): string {
 export function bindNotifySettings(el: HTMLElement, rerender: () => void): void {
   const note = el.querySelector<HTMLElement>('#s-n-note');
   const say = (msg: string | null) => { if (!note) return; note.hidden = !msg; note.textContent = msg ?? ''; };
-  void permissionState().then((s) => say(s === 'denied' ? t('Las notificaciones están bloqueadas para FinAgent. Activalas en los ajustes del teléfono: Aplicaciones → FinAgent → Notificaciones.') : s === 'unsupported' ? t('Las notificaciones funcionan en la app instalada en el teléfono.') : null));
+  void permissionState().then((s) => say(s === 'denied' ? t('Las notificaciones están bloqueadas para Fygen. Activalas en los ajustes del teléfono: Aplicaciones → Fygen → Notificaciones.') : s === 'unsupported' ? t('Las notificaciones funcionan en la app instalada en el teléfono.') : null));
   el.querySelectorAll<HTMLInputElement>('input[data-np]').forEach((inp) => {
     inp.onchange = async () => {
       const k = inp.dataset.np as 'ai' | 'radar' | 'assets' | 'digests';
-      if (inp.checked && !(await ensurePermission()) && (await permissionState()) !== 'unsupported') { inp.checked = false; say(t('Las notificaciones están bloqueadas para FinAgent. Activalas en los ajustes del teléfono: Aplicaciones → FinAgent → Notificaciones.')); return; }
+      if (inp.checked && !(await ensurePermission()) && (await permissionState()) !== 'unsupported') { inp.checked = false; say(t('Las notificaciones están bloqueadas para Fygen. Activalas en los ajustes del teléfono: Aplicaciones → Fygen → Notificaciones.')); return; }
       setPrefs({ [k]: inp.checked, ...(k === 'ai' ? { askedAi: true } : {}) });
     };
   });
@@ -77,7 +77,7 @@ export function bindNotifySettings(el: HTMLElement, rerender: () => void): void 
     const r = await testNotification();
     test.disabled = false;
     if (r === 'ok') toast(t('Te mandamos una notificación de prueba'));
-    else if (r === 'denied') { toast(t('No tengo permiso para mostrar notificaciones')); say(t('Las notificaciones están bloqueadas para FinAgent. Activalas en los ajustes del teléfono: Aplicaciones → FinAgent → Notificaciones.')); }
+    else if (r === 'denied') { toast(t('No tengo permiso para mostrar notificaciones')); say(t('Las notificaciones están bloqueadas para Fygen. Activalas en los ajustes del teléfono: Aplicaciones → Fygen → Notificaciones.')); }
     else toast(t('Las notificaciones funcionan en la app instalada en el teléfono.'));
   };
 }
@@ -88,7 +88,7 @@ function rulesListHtml(rules: AlertRule[], showName: boolean): string {
 }
 function openRulesSheet(onChange: () => void): void {
   const c = h('div');
-  const draw = () => { c.innerHTML = `<h3 class="sheet-title">${esc(t('Tus alertas de precio'))}</h3>${rulesListHtml(loadRules(), true)}<p class="muted na-foot">${esc(t('FinAgent revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.'))}</p>`; };
+  const draw = () => { c.innerHTML = `<h3 class="sheet-title">${esc(t('Tus alertas de precio'))}</h3>${rulesListHtml(loadRules(), true)}<p class="muted na-foot">${esc(t('Fygen revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.'))}</p>`; };
   draw();
   openSheet(c, onChange);
   c.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-del]'); if (b) { removeRule(b.dataset.del!); toast(t('Alerta eliminada')); draw(); } });
@@ -105,7 +105,7 @@ export function openAlertSheet(symbol: string, name: string): void {
     <div id="na-err" class="error-box hide" style="margin-top:10px"></div>
     <div class="sheet-actions"><button class="btn btn-ghost" id="na-cancel">${esc(t('Cancelar'))}</button><button class="btn btn-primary" id="na-ok">${esc(t('Crear alerta'))}</button></div>
     <div id="na-existing"></div>
-    <p class="muted na-foot">${esc(t('FinAgent revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.'))}</p>`;
+    <p class="muted na-foot">${esc(t('Fygen revisa tus alertas cuando la app está abierta o al volver a ella. Los precios pueden tener demora.'))}</p>`;
   const close = openSheet(c);
   const input = $<HTMLInputElement>('#na-val', c), err = $('#na-err', c);
   const drawExisting = () => { const r = rulesFor(symbol); $('#na-existing', c).innerHTML = r.length ? rulesListHtml(r, false) : ''; };
@@ -140,7 +140,7 @@ export function installNotifySoftAsk(): void {
   setSoftAsk(() => {
     setPrefs({ askedAi: true });
     const c = h('div');
-    c.innerHTML = `<h3 class="sheet-title">${esc(t('¿Te avisamos cuando esté lista?'))}</h3><p class="muted sheet-text">${esc(t('Si salís de la app mientras FinAgent analiza, te mandamos un aviso cuando la respuesta esté verificada. Lo podés cambiar en Ajustes.'))}</p>
+    c.innerHTML = `<h3 class="sheet-title">${esc(t('¿Te avisamos cuando esté lista?'))}</h3><p class="muted sheet-text">${esc(t('Si salís de la app mientras Fygen analiza, te mandamos un aviso cuando la respuesta esté verificada. Lo podés cambiar en Ajustes.'))}</p>
       <div class="sheet-actions"><button class="btn btn-ghost" data-r="0">${esc(t('Ahora no'))}</button><button class="btn btn-primary" data-r="1">${esc(t('Activar avisos'))}</button></div>`;
     const close = openSheet(c);
     c.addEventListener('click', async (e) => {

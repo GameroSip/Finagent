@@ -52,7 +52,7 @@ export function createSettingsView(ctx: Ctx): View {
         <div class="acct-handle" data-notrans>${a?.username ? `@${esc(a.username)}` : ''}${a?.email ? ` · ${esc(a.email)}` : a?.google ? ' · Google' : ''}</div>
         ${a?.email ? `<span class="acct-badge ${a.emailVerified ? 'ok' : 'warn'}">${icon(a.emailVerified ? 'check' : 'warn', 12)} ${esc(t(a.emailVerified ? 'Correo verificado' : 'Correo sin verificar'))}</span>` : ''}</div></div></div>
       <div class="card set-card" style="margin-top:8px">
-        ${!a?.complete ? `<button class="set-row" id="s-acc-complete"><span class="set-ic tone-amber">${icon('userPen', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Completá tu perfil'))}</div><div class="set-sub">${esc(t('Tu nombre y tu usuario, para que FinAgent te trate por tu nombre'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : `<button class="set-row" id="s-acc-edit"><span class="set-ic">${icon('userPen', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Editar perfil'))}</div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`}
+        ${!a?.complete ? `<button class="set-row" id="s-acc-complete"><span class="set-ic tone-amber">${icon('userPen', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Completá tu perfil'))}</div><div class="set-sub">${esc(t('Tu nombre y tu usuario, para que Fygen te trate por tu nombre'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : `<button class="set-row" id="s-acc-edit"><span class="set-ic">${icon('userPen', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Editar perfil'))}</div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`}
         ${a?.email && !a.emailVerified ? `<button class="set-row" id="s-acc-verify"><span class="set-ic">${icon('mail', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Verificar mi correo'))}</div><div class="set-sub">${esc(t('Hace falta para recuperar la cuenta si olvidás la contraseña'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : ''}
         ${a?.hasPassword ? `<button class="set-row" id="s-acc-recovery"><span class="set-ic">${icon('shield', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Código de recuperación'))}</div><div class="set-sub">${esc(t('Para entrar si olvidás la contraseña, sin depender del correo'))}</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : ''}
         ${a?.hasPassword ? `<button class="set-row" id="s-acc-password"><span class="set-ic">${icon('keyRound', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Cambiar contraseña'))}</div><span class="set-chev">${icon('chevronRight', 16)}</span></button>` : ''}
@@ -80,8 +80,8 @@ export function createSettingsView(ctx: Ctx): View {
     { name: 'ArgentinaDatos · riesgo país', run: () => fetchRiesgoPais() },
     { name: 'Google News · titulares', run: () => fetchHeadlines(undefined, 'ar', 3) },
     { name: 'alternative.me · miedo y codicia', run: () => fetchFearGreed() },
-    // Con servidor, la clave de Gemini está en el servidor: el teléfono no puede (ni debe) consultar a Google, así que se chequea el servidor de FinAgent.
-    isServerMode() ? { name: 'FinAgent AI · servidor', run: () => pingServer() } : { name: 'Google Gemini · modelos', run: () => ctx.models.discover(key(), true, true) },
+    // Con servidor, la clave de Gemini está en el servidor: el teléfono no puede (ni debe) consultar a Google, así que se chequea el servidor de Fygen.
+    isServerMode() ? { name: 'Fygen AI · servidor', run: () => pingServer() } : { name: 'Google Gemini · modelos', run: () => ctx.models.discover(key(), true, true) },
   ];
 
   type Sec = 'account' | 'ai' | 'notify' | 'look' | 'privacy' | 'beta' | 'diag' | 'help';
@@ -98,13 +98,13 @@ export function createSettingsView(ctx: Ctx): View {
     return `
       <div class="page-head"><div><div class="eyebrow">${esc(t('Tu cuenta y la app'))}</div><h1 class="title-xl">${esc(t('Ajustes'))}</h1></div></div>
       <div class="card prof set-hero"><div class="set-hero-logo">${logoSvg(52)}</div>
-        <div style="flex:1;min-width:0"><div style="font-weight:750;font-size:18px" data-notrans>${esc(accountProfile()?.name ?? 'FinAgent')}${accountProfile()?.country ? ` ${flag(accountProfile()!.country!)}` : ''}</div>${accountProfile()?.username ? `<div class="muted" style="font-size:13px" data-notrans>@${esc(accountProfile()!.username!)}</div>` : ''}
+        <div style="flex:1;min-width:0"><div style="font-weight:750;font-size:18px" data-notrans>${esc(accountProfile()?.name ?? 'Fygen')}${accountProfile()?.country ? ` ${flag(accountProfile()!.country!)}` : ''}</div>${accountProfile()?.username ? `<div class="muted" style="font-size:13px" data-notrans>@${esc(accountProfile()!.username!)}</div>` : ''}
           <div class="muted" style="font-size:13px">${server ? `${esc(t('Plan {name}', { name: t(q.plan?.label ?? '') }))} · <span id="s-quota-mini">${esc(quotaText())}</span>` : esc(t('todo en tu teléfono'))}</div></div></div>
       ${group('Tu cuenta', server ? nav('account', 'circleUser', 'brand', isSignedIn() ? t('Perfil, plan y códigos') : t('Creá tu cuenta o iniciá sesión')) : nav('ai', 'brain', 'brand', `${t('Modelo')}: ${id ? modelLabel(id) : 'Gemini'}`))}
       ${group('Preferencias', nav('notify', 'bell', 'amber', prefs) + nav('look', 'palette', 'violet', `${themeName} · ${LANGS.find((l) => l.id === getLang())!.native}`))}
       ${group('Privacidad', nav('privacy', 'shield', 'green', t('Tus datos, estadísticas y borrado')))}
       ${group('Más', (server ? nav('beta', 'flask', 'pink', t('Opiniones y funciones que querés')) : '') + nav('diag', 'serverCog', 'slate', t('Verificá que los datos respondan')) + nav('help', 'lifeBuoy', 'blue', t('Recorrido, introducción e información')))}
-      <div class="set-foot muted">FinAgent ${VERSION} · ${esc(t(server ? 'beta cerrada' : 'todo en tu teléfono'))}</div>`;
+      <div class="set-foot muted">Fygen ${VERSION} · Fygen Labs · ${esc(t(server ? 'beta' : 'todo en tu teléfono'))}</div>`;
   }
 
   function secHtml(x: Sec): string {
@@ -125,7 +125,7 @@ export function createSettingsView(ctx: Ctx): View {
         <button class="set-row" id="s-lang"><span class="set-ic">${icon('globe', 18)}</span><div class="set-main" style="flex:1;text-align:left">Idioma</div><span class="val" data-notrans>${esc(LANGS.find((l) => l.id === getLang())!.native)}</span><span class="set-chev">${icon('chevronRight', 16)}</span></button>
         <label class="set-row" id="s-sound"><span class="set-ic">${icon('volume2', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Sonidos</div><div class="set-sub">Efecto de sonido al abrir la app</div></div><input type="checkbox" class="tgl" id="s-sound-t" ${soundOn() ? 'checked' : ''}></label>`)}`;
       case 'privacy': return `${isServerMode() ? group('Estadísticas', `<label class="set-row" id="s-analytics"><span class="set-ic">${icon('activity', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Ayudar a mejorar la beta'))}</div><div class="set-sub">${esc(t('Estadísticas de uso anónimas. Nunca incluyen lo que escribís ni tu plan.'))}</div></div><input type="checkbox" class="tgl" id="s-analytics-t" ${analyticsOn() ? 'checked' : ''}></label>`) : ''}
-        ${group('Memoria', `<label class="set-row" id="s-memory"><span class="set-ic">${icon('brain', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Recordar lo que ya me explicó'))}</div><div class="set-sub">${esc(t(memCount ? 'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats. Hoy recuerda {n}.' : 'Guarda en este teléfono lo que FinAgent te explicó de cada activo, para no repetírtelo en otros chats.', { n: memCount }))}</div></div><input type="checkbox" class="tgl" id="s-memory-t" ${memoryOn() ? 'checked' : ''}></label>${memCount ? `<button class="set-row" id="s-memory-clear"><span class="set-ic">${icon('trash', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Borrar la memoria'))}</div></button>` : ''}`)}
+        ${group('Memoria', `<label class="set-row" id="s-memory"><span class="set-ic">${icon('brain', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">${esc(t('Recordar lo que ya me explicó'))}</div><div class="set-sub">${esc(t(memCount ? 'Guarda en este teléfono lo que Fygen te explicó de cada activo, para no repetírtelo en otros chats. Hoy recuerda {n}.' : 'Guarda en este teléfono lo que Fygen te explicó de cada activo, para no repetírtelo en otros chats.', { n: memCount }))}</div></div><input type="checkbox" class="tgl" id="s-memory-t" ${memoryOn() ? 'checked' : ''}></label>${memCount ? `<button class="set-row" id="s-memory-clear"><span class="set-ic">${icon('trash', 18)}</span><div class="set-main" style="flex:1;text-align:left">${esc(t('Borrar la memoria'))}</div></button>` : ''}`)}
         ${group('Perfil de inversión', `<div class="set-row"><span class="set-ic">${icon('listChecks', 18)}</span><div style="flex:1;text-align:left;min-width:0"><div class="set-main">${esc(t(prof ? 'Perfil guardado en este teléfono' : 'Sin perfil guardado'))}</div><div class="set-sub">${esc(prof ? profileSummary(prof) : t('Se completa cuando preguntás si te conviene algo'))}</div></div>${prof ? `<button class="btn btn-ghost btn-sm" id="s-profile-reset">${esc(t('Borrar'))}</button>` : ''}</div>`)}
         ${group('Datos en este teléfono', `
         <button class="set-row" id="s-clear-chats"><span class="set-ic">${icon('messageSquare', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Borrar historial de chats</div><div class="set-sub">${nChats ? `${nChats} ${nChats === 1 ? 'chat guardado' : 'chats guardados'} en este teléfono` : 'No hay chats guardados'}</div></div></button>
@@ -141,7 +141,7 @@ export function createSettingsView(ctx: Ctx): View {
       case 'help': return group('Aprender a usarla', `
         <button class="set-row" id="s-tour"><span class="set-ic">${icon('sparkles', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Repetir recorrido interactivo</div><div class="set-sub">Te muestra de nuevo qué hay en el inicio</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>
         <button class="set-row" id="s-intro"><span class="set-ic">${icon('arrowUpRight', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Ver la introducción otra vez</div><div class="set-sub">El recorrido por las funciones de la app</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`)
-        + group('FinAgent', `<button class="set-row" id="s-about"><span class="set-ic">${icon('info', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Acerca de FinAgent</div><div class="set-sub">Cómo funciona, qué hay detrás, privacidad y límites</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`);
+        + group('Fygen', `<button class="set-row" id="s-about"><span class="set-ic">${icon('info', 18)}</span><div style="flex:1;text-align:left"><div class="set-main">Acerca de Fygen</div><div class="set-sub">Cómo funciona, qué hay detrás, privacidad y límites</div></div><span class="set-chev">${icon('chevronRight', 16)}</span></button>`);
     }
   }
 
@@ -202,8 +202,8 @@ export function createSettingsView(ctx: Ctx): View {
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach((b) => { b.onclick = () => open(b.dataset.sec as Sec); });
     on('#s-back', () => back());
     on('#s-memory-t', (e) => { setMemoryOn((e.target as HTMLInputElement).checked); render(); }, 'change');
-    on('#s-memory-clear', async () => { if (await confirmSheet({ title: t('¿Borrar la memoria?'), text: t('FinAgent va a olvidar lo que ya te explicó de cada activo. Tus chats no se borran.'), confirm: t('Borrar'), danger: true })) { clearMemory(); toast(t('Memoria borrada')); render(); } });
-    on('#s-profile-reset', async () => { if (await confirmSheet({ title: t('¿Borrar tu perfil de inversión?'), text: t('La próxima vez que preguntes si te conviene algo, FinAgent te va a volver a preguntar.'), confirm: t('Borrar'), danger: true })) { clearProfile(); toast(t('Perfil borrado')); render(); } });
+    on('#s-memory-clear', async () => { if (await confirmSheet({ title: t('¿Borrar la memoria?'), text: t('Fygen va a olvidar lo que ya te explicó de cada activo. Tus chats no se borran.'), confirm: t('Borrar'), danger: true })) { clearMemory(); toast(t('Memoria borrada')); render(); } });
+    on('#s-profile-reset', async () => { if (await confirmSheet({ title: t('¿Borrar tu perfil de inversión?'), text: t('La próxima vez que preguntes si te conviene algo, Fygen te va a volver a preguntar.'), confirm: t('Borrar'), danger: true })) { clearProfile(); toast(t('Perfil borrado')); render(); } });
     const refreshBtn = el.querySelector<HTMLElement>('#s-refresh');
     if (refreshBtn) refreshBtn.onclick = async () => {
       try { const chain = await ctx.models.discover(key(), true, true); toast(t('Usando {m}', { m: modelLabel(chain[0]) })); render(); }
@@ -228,7 +228,7 @@ export function createSettingsView(ctx: Ctx): View {
     on('#s-acc-password', () => openAuth({ start: 'password', profile: accountProfile(), onDone: afterAuth }));
     on('#s-acc-verify', async () => { try { const m = await resendVerification(); if (m !== 'sent') { toast(t('No pude mandar el correo. Intentá más tarde.')); return; } openAuth({ start: 'verify', onDone: afterAuth }); } catch (e) { toast(e instanceof AccountError ? accountMessage(e) : t('No pude mandar el correo. Intentá más tarde.')); } });
     on('#s-acc-logout', async () => {
-      if (!(await confirmSheet({ title: t('¿Cerrar sesión?'), text: t('Vas a seguir usando FinAgent como invitado en este teléfono. Para volver a tu cuenta, iniciá sesión.'), confirm: t('Cerrar sesión') }))) return;
+      if (!(await confirmSheet({ title: t('¿Cerrar sesión?'), text: t('Vas a seguir usando Fygen como invitado en este teléfono. Para volver a tu cuenta, iniciá sesión.'), confirm: t('Cerrar sesión') }))) return;
       signOut(); toast(t('Sesión cerrada')); void fetchMe().catch(() => {}).finally(() => render()); render();
     });
     const googleBtn = el.querySelector<HTMLElement>('#s-google');

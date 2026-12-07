@@ -46,7 +46,7 @@ const SUGGESTIONS: Array<{ ic: IconName; title: string; sub: string; prompt: str
   { ic: 'landmark', title: 'Dólar y riesgo país', sub: 'Argentina: brecha, MEP, CCL e inflación', prompt: '¿Cómo están el dólar, la brecha y el riesgo país hoy? ¿Qué te dice eso del momento de Argentina?' },
 ];
 
-const who = (bad = false) => `<div class="ai-who"><span class="ai-av ${bad ? 'bad' : ''}">${bad ? icon('warn', 14) : markSvg(10, 'currentColor')}</span><b>FinAgent</b></div>`;
+const who = (bad = false) => `<div class="ai-who"><span class="ai-av ${bad ? 'bad' : ''}">${bad ? icon('warn', 14) : markSvg(10, 'currentColor')}</span><b>Fygen</b></div>`;
 
 const LABELS: Record<string, (a: any) => string> = {
   search_ticker: (a) => t('Buscando "{q}"', { q: a.query ?? '' }), get_quote: (a) => t('Cotización de {s}', { s: a.ticker }), get_fundamentals: (a) => t('Fundamentales de {s}', { s: a.ticker }),
@@ -99,7 +99,7 @@ export function createChatView(ctx: Ctx): ChatView {
     <div class="dict hide" id="c-dict" role="status" aria-live="polite"></div>
     <form class="composer" id="c-form" autocomplete="off">
       <button class="tool" id="c-clip" type="button" aria-label="Adjuntar un archivo o una captura">${icon('paperclip', 20)}</button>
-      <textarea id="c-in" rows="1" placeholder="Preguntale algo a FinAgent AI…" enterkeyhint="send"></textarea>
+      <textarea id="c-in" rows="1" placeholder="Preguntale algo a Fygen AI…" enterkeyhint="send"></textarea>
       <button class="tool" id="c-mic" type="button" aria-label="Dictar con la voz">${icon('mic', 20)}</button>
       <button class="send" id="c-send" type="submit" aria-label="Enviar" disabled>${icon('arrowUp', 20)}</button>
     </form>`;
@@ -139,7 +139,7 @@ export function createChatView(ctx: Ctx): ChatView {
     send.disabled = !r && !input.value.trim() && !attach;
   }
   const setModelChip = () => {
-    if (isServerMode()) { const q = quotaInfo(), r = q.remaining, label = q.plan?.label ? t('Plan {name}', { name: t(q.plan.label) }) : 'FinAgent'; $('#c-model .t', el).textContent = r ? `${label} · ${r.day === 1 ? t('te queda 1 conversación hoy') : t('te quedan {n} conversaciones hoy', { n: r.day })}` : label; refreshPlanBanner(); return; }
+    if (isServerMode()) { const q = quotaInfo(), r = q.remaining, label = q.plan?.label ? t('Plan {name}', { name: t(q.plan.label) }) : 'Fygen'; $('#c-model .t', el).textContent = r ? `${label} · ${r.day === 1 ? t('te queda 1 conversación hoy') : t('te quedan {n} conversaciones hoy', { n: r.day })}` : label; refreshPlanBanner(); return; }
     const id = ctx.models.active ?? ctx.models.pick();
     $('#c-model .t', el).textContent = id ? t('{m} · automático', { m: modelLabel(id) }) : t('Gemini · automático');
   };
@@ -183,7 +183,7 @@ export function createChatView(ctx: Ctx): ChatView {
     destroyRiches();
     scroll.innerHTML = '';
     const e = h('div', { class: 'chat-empty' });
-    e.innerHTML = `<div class="ce-eyebrow" data-notrans>${firstName() ? esc(t('Hola, {name}', { name: firstName() })) : 'FinAgent'}</div>
+    e.innerHTML = `<div class="ce-eyebrow" data-notrans>${firstName() ? esc(t('Hola, {name}', { name: firstName() })) : 'Fygen'}</div>
       <h2>¿Qué querés saber<br>del mercado?</h2>
       <p class="ce-sub">Pregunto a los datos reales, verifico cada cifra y te muestro de dónde salió.</p>
       ${isServerMode() ? planBannerHtml() : ''}
@@ -409,8 +409,8 @@ export function createChatView(ctx: Ctx): ChatView {
     let msg = (e as Error)?.message ?? String(e);
     if (e instanceof AbortedError) { kind = 'stopped'; msg = 'Detuviste la respuesta.'; }
     else if (e instanceof LimitError) { kind = 'limit'; msg = limitMessage(e); }
-    else if (e instanceof AccessDeniedError) { kind = 'other'; msg = 'Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.'; }
-    else if (e instanceof SessionError) { kind = 'session'; msg = 'No pude renovar tu sesión. Cerrá y volvé a abrir FinAgent.'; }
+    else if (e instanceof AccessDeniedError) { kind = 'other'; msg = 'Tu acceso a Fygen fue desactivado. Si creés que es un error, escribinos.'; }
+    else if (e instanceof SessionError) { kind = 'session'; msg = 'No pude renovar tu sesión. Cerrá y volvé a abrir Fygen.'; }
     else if (e instanceof ServerBusyError) { kind = 'busy'; msg = busyMessage(e); }
     else if (e instanceof GeminiError) {
       kind = e.kind;

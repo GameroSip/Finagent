@@ -1,4 +1,4 @@
-// Cliente del servidor de FinAgent: cuenta automática (sin registro), plan y límites, y transporte de las consultas al modelo.
+// Cliente del servidor de Fygen: cuenta automática (sin registro), plan y límites, y transporte de las consultas al modelo.
 // Si la app se compila con VITE_API_BASE, funciona SIN que el usuario cargue ninguna clave de Gemini ni ningún código.
 import { http } from './http';
 import { getLang, t } from './i18n';
@@ -89,21 +89,21 @@ export function limitMessage(e: LimitError, today = new Date()): string {
 export function busyMessage(e: ServerBusyError): string {
   const free = e.tier !== 'paid';
   switch (e.kind) {
-    case 'network': return t('No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.');
-    case 'maintenance': return t('FinAgent está en mantenimiento. Volvé a intentar en unos minutos.');
-    case 'budget': return t('FinAgent alcanzó su límite de uso de hoy. Probá de nuevo mañana: tu conversación no se descontó.');
-    case 'config': return t('FinAgent tiene un problema de configuración. Ya estamos al tanto: tu conversación no se descontó.');
+    case 'network': return t('No pude conectarme con Fygen. Revisá tu conexión e intentá de nuevo.');
+    case 'maintenance': return t('Fygen está en mantenimiento. Volvé a intentar en unos minutos.');
+    case 'budget': return t('Fygen alcanzó su límite de uso de hoy. Probá de nuevo mañana: tu conversación no se descontó.');
+    case 'config': return t('Fygen tiene un problema de configuración. Ya estamos al tanto: tu conversación no se descontó.');
     case 'rate': return t('Estás consultando muy rápido. Esperá un momento e intentá de nuevo.');
     case 'capacity':
-      if (e.scope === 'day') return `${t(free ? 'Hoy se agotó la capacidad gratuita de FinAgent.' : 'Hoy se agotó la capacidad de FinAgent.')} ${t('Se reinicia {when}.', { when: fmtLater(e.retryAfterSec ?? 0) })} ${t('Tu conversación no se descontó.')}${free ? ` ${t('Los planes de pago (próximamente) tendrán capacidad reservada.')}` : ''}`;
-      if (e.scope === 'signups') return t('FinAgent llegó hoy a su límite de usuarios nuevos. Probá de nuevo mañana.');
-      return `${t(free ? 'Hay mucha demanda en este momento (FinAgent usa un cupo gratuito compartido).' : 'Hay mucha demanda en este momento.')} ${t('Probá de nuevo en {w}.', { w: fmtWait(e.retryAfterSec ?? 30) })} ${t('Tu conversación no se descontó.')}`;
-    default: return `${e.retryAfterSec ? t('FinAgent tuvo un problema momentáneo; probá de nuevo en {w}.', { w: fmtWait(e.retryAfterSec) }) : t('FinAgent tuvo un problema momentáneo.')} ${t('Tu conversación no se descontó.')}`;
+      if (e.scope === 'day') return `${t(free ? 'Hoy se agotó la capacidad gratuita de Fygen.' : 'Hoy se agotó la capacidad de Fygen.')} ${t('Se reinicia {when}.', { when: fmtLater(e.retryAfterSec ?? 0) })} ${t('Tu conversación no se descontó.')}${free ? ` ${t('Los planes de pago (próximamente) tendrán capacidad reservada.')}` : ''}`;
+      if (e.scope === 'signups') return t('Fygen llegó hoy a su límite de usuarios nuevos. Probá de nuevo mañana.');
+      return `${t(free ? 'Hay mucha demanda en este momento (Fygen usa un cupo gratuito compartido).' : 'Hay mucha demanda en este momento.')} ${t('Probá de nuevo en {w}.', { w: fmtWait(e.retryAfterSec ?? 30) })} ${t('Tu conversación no se descontó.')}`;
+    default: return `${e.retryAfterSec ? t('Fygen tuvo un problema momentáneo; probá de nuevo en {w}.', { w: fmtWait(e.retryAfterSec) }) : t('Fygen tuvo un problema momentáneo.')} ${t('Tu conversación no se descontó.')}`;
   }
 }
 export function planCodeMessage(e: PlanCodeError): string {
   return t(({ code: 'Ese código no es válido. Revisá que lo hayas escrito completo (FA-XXXX-XXXX).', used: 'Ese código ya se usó el máximo de veces. Pedí uno nuevo.',
-    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', provider: 'Google no pudo completar el inicio de sesión.', network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.',
+    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', provider: 'Google no pudo completar el inicio de sesión.', network: 'No pude conectarme con Fygen. Revisá tu conexión e intentá de nuevo.',
     other: 'No pude validar el código. Intentá de nuevo en un momento.' } as const)[e.code]);
 }
 
@@ -187,8 +187,8 @@ export function accountMessage(e: AccountError): string {
     code_locked: 'Demasiados intentos con ese código. Pedí uno nuevo.', code_missing: 'No hay un código pendiente. Pedí uno nuevo.',
     mail_off: 'El envío de correos todavía no está activo.', no_email: 'Tu cuenta no tiene un correo asociado.',
     recovery: 'El usuario o el código de recuperación no coinciden.', no_password: 'Tu cuenta entra con Google: no necesita código de recuperación.',
-    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', disabled: 'Tu acceso a FinAgent fue desactivado. Si creés que es un error, escribinos.',
-    network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.', other: 'Algo salió mal. Intentá de nuevo en un momento.',
+    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', disabled: 'Tu acceso a Fygen fue desactivado. Si creés que es un error, escribinos.',
+    network: 'No pude conectarme con Fygen. Revisá tu conexión e intentá de nuevo.', other: 'Algo salió mal. Intentá de nuevo en un momento.',
   };
   const base = t(M[e.code]);
   return e.code === 'code_invalid' && e.attemptsLeft !== undefined ? `${base} ${t(e.attemptsLeft === 1 ? 'Te queda 1 intento.' : 'Te quedan {n} intentos.', { n: e.attemptsLeft })}` : base;
@@ -298,7 +298,7 @@ export async function deleteAccount(): Promise<void> {
   if (r.status !== 200 && r.status !== 401) throw new ServerBusyError('network');
 }
 
-/** Chequeo de estado para Ajustes: ¿responde el servidor de FinAgent? (La clave de Gemini la tiene el servidor, no el teléfono: llamar a Google desde acá daría un falso "Permission denied".) */
+/** Chequeo de estado para Ajustes: ¿responde el servidor de Fygen? (La clave de Gemini la tiene el servidor, no el teléfono: llamar a Google desde acá daría un falso "Permission denied".) */
 export async function pingServer(): Promise<void> {
   const r = await netCall('GET', '/health', undefined, false);
   if (r.status !== 200 || !r.json?.ok) throw new Error(`servidor ${r.status}`);
@@ -354,7 +354,7 @@ export const transport = new ServerTransport();
 
 // ------------------------------------------------------------------ inicio de sesión con Google
 // El servidor verifica el token de Google. En el teléfono, quien obtiene ese token es un "proveedor" (un plugin nativo de Google Sign-In) que se registra al arrancar;
-// hasta que exista, el botón de Google se muestra como "próximamente". Así la parte de FinAgent está lista y probada sin depender de un plugin que no se puede probar sin un teléfono.
+// hasta que exista, el botón de Google se muestra como "próximamente". Así la parte de Fygen está lista y probada sin depender de un plugin que no se puede probar sin un teléfono.
 export type GoogleProvider = () => Promise<string>;
 let googleProvider: GoogleProvider | null = null;
 let serverGoogle = false;
@@ -369,7 +369,7 @@ export function googleCause(msg: string): string {
 function googleCauseBase(msg: string): string {
   const m = msg.slice(0, 300);
   if (/\[16\]|reauth/i.test(m)) return 'Google rechazó la credencial: revisá el ID web de la compilación y el paquete/SHA-1 del cliente Android';
-  if (/28444|developer console|not set up correctly/i.test(m)) return 'credencial Android: revisá el paquete com.finagent.app y el SHA-1 en Google Cloud';
+  if (/28444|developer console|not set up correctly/i.test(m)) return 'credencial Android: revisá el paquete com.fygenlabs.fygen y el SHA-1 en Google Cloud';
   if (/no credentials|NoCredential/i.test(m)) return 'no hay una cuenta de Google en el teléfono';
   if (/client id is not set/i.test(m)) return 'falta el ID de cliente web en esta versión de la app';
   if (/sin idToken/i.test(m)) return 'Google no devolvió el token de identidad';
@@ -377,7 +377,7 @@ function googleCauseBase(msg: string): string {
 }
 export function googleMessage(e: GoogleError): string {
   return t(({ unavailable: 'El inicio de sesión con Google todavía no está disponible.', cancelled: 'Cancelaste el inicio de sesión con Google.', token: 'Google no pudo verificar tu cuenta. Intentá de nuevo.',
-    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', network: 'No pude conectarme con FinAgent. Revisá tu conexión e intentá de nuevo.', provider: 'Google no pudo completar el inicio de sesión.', other: 'No pude iniciar sesión con Google. Intentá de nuevo en un momento.' } as const)[e.code] + (e.code === 'provider' && e.detail ? ` (${e.detail})` : ''));
+    rate: 'Demasiados intentos. Esperá un rato e intentá de nuevo.', network: 'No pude conectarme con Fygen. Revisá tu conexión e intentá de nuevo.', provider: 'Google no pudo completar el inicio de sesión.', other: 'No pude iniciar sesión con Google. Intentá de nuevo en un momento.' } as const)[e.code] + (e.code === 'provider' && e.detail ? ` (${e.detail})` : ''));
 }
 /** Pregunta al servidor si tiene habilitado el inicio de sesión con Google. */
 export async function fetchServerFlags(): Promise<{ google: boolean; mail: boolean; accounts: boolean }> {

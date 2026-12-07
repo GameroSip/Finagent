@@ -1,4 +1,4 @@
-// Notificaciones de FinAgent: locales (estado del análisis, alertas de activos, termómetro) y push anónimo por tópicos de FCM
+// Notificaciones de Fygen: locales (estado del análisis, alertas de activos, termómetro) y push anónimo por tópicos de FCM
 // (dólar, miedo y codicia, resumen diario). Privacidad: las reglas y las preferencias viven en el teléfono; el servidor solo
 // manda a tópicos públicos y no sabe quién está suscripto. Los textos salen de notifyTexts.ts (controlados por tests).
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';

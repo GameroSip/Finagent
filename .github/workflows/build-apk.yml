@@ -46,7 +46,7 @@ jobs:
           node run.mjs ../dist ../e2e-shots 2>&1 | tee ../e2e-log/modo-con-clave.txt
           exit ${PIPESTATUS[0]}
 
-      # La beta: la app compilada con servidor (sin clave de Gemini) contra un servidor de FinAgent simulado, en un Chromium real.
+      # La beta: la app compilada con servidor (sin clave de Gemini) contra un servidor de Fygen simulado, en un Chromium real.
       - name: Pruebas en navegador real (beta con servidor)
         continue-on-error: true
         run: |
@@ -95,7 +95,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           if ! ls e2e-log/*.txt > /dev/null 2>&1; then echo "No hay textos de pruebas para publicar."; exit 0; fi
-          git config --global user.name "FinAgent e2e"
+          git config --global user.name "Fygen e2e"
           git config --global user.email "e2e@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub

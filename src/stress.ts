@@ -108,7 +108,7 @@ export const STRESS_TEXTS = {
   unsupported: { tipo: 'No disponible para este tipo de activo.', volumen: 'No disponible: este activo no informa volumen.', historia: 'No disponible: faltan datos diarios (se necesitan unos 3 meses).' } as Record<'tipo' | 'volumen' | 'historia', string>,
   plan: {
     title: 'Mi plan', cta: 'Escribir mi plan para días de tensión', edit: 'Editar', yours: 'Tu plan, escrito por vos', local: 'Lo escribís vos y se guarda solo en este teléfono.',
-    placeholder: 'Escribí qué vas a hacer (o no hacer) cuando haya tensión alta.', hint: 'Pensalo con calma, ahora: así no decidís con miedo cuando llegue el momento. FinAgent no te dice qué hacer: solo te lo recuerda.',
+    placeholder: 'Escribí qué vas a hacer (o no hacer) cuando haya tensión alta.', hint: 'Pensalo con calma, ahora: así no decidís con miedo cuando llegue el momento. Fygen no te dice qué hacer: solo te lo recuerda.',
     save: 'Guardar', remove: 'Borrar plan', saved: 'Plan guardado', removed: 'Plan borrado',
   },
 };

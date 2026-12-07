@@ -71,7 +71,7 @@ export async function smtpSend(o: SmtpOpts, m: Mail): Promise<boolean> {
 }
 
 /** Mailer de Gmail: usuario = la dirección de Gmail, contraseña = la contraseña de aplicación de 16 letras (con o sin espacios). */
-export function gmailMailer(user: string, appPassword: string, connect: Connect, fromName = 'FinAgent'): Mailer {
+export function gmailMailer(user: string, appPassword: string, connect: Connect, fromName = 'Fygen'): Mailer {
   return {
     async send(m) {
       try { return await smtpSend({ host: 'smtp.gmail.com', port: 465, user, pass: appPassword.replace(/\s+/g, ''), fromName, connect }, m); }

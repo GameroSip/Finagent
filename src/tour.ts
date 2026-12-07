@@ -11,7 +11,7 @@ export const TOUR_KEY = 'finagent_home_tour_v1';
 
 /** Todos los textos del recorrido (se traducen con t()). Sin promesas de inmediatez ni de asesoramiento. */
 export const TOUR_TEXTS = {
-  skip: 'Saltar', prev: 'Anterior', next: 'Siguiente', start: 'Empezar', what: 'Qué podés hacer acá', label: 'Recorrido por FinAgent',
+  skip: 'Saltar', prev: 'Anterior', next: 'Siguiente', start: 'Empezar', what: 'Qué podés hacer acá', label: 'Recorrido por Fygen',
   steps: [
     { target: 'chat', title: 'Tu analista, con cifras verificadas', body: 'Escribí, dictá o adjuntá una captura. Calcula con herramientas y marca qué números pudo comprobar.',
       chips: ['Analizar una acción', 'Dictar una pregunta', 'Leer la captura de tu broker'] },

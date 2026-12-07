@@ -58,7 +58,7 @@ jobs:
           disable-animations: true
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm grant com.finagent.app android.permission.RECORD_AUDIO || true
+            adb shell pm grant com.fygenlabs.fygen android.permission.RECORD_AUDIO || true
             adb logcat -c
             timeout 25m node ci/emulator/drive.mjs emu-out || echo "conductor terminó con código $?"
       - name: Capturas como descarga
@@ -71,7 +71,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}', RUN_ID: '${{ github.run_id }}' }
         run: |
           [ -d emu-out ] || { echo "sin salida"; exit 0; }
-          git config --global user.name "FinAgent emulador"; git config --global user.email "e2e@users.noreply.github.com"
+          git config --global user.name "Fygen emulador"; git config --global user.email "e2e@users.noreply.github.com"
           URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub
           if git ls-remote --exit-code --heads "$URL" emulator-reports > /dev/null 2>&1; then git clone -q --depth 1 --branch emulator-reports "$URL" .; else git init -q . && git checkout -q -b emulator-reports && git remote add origin "$URL"; fi

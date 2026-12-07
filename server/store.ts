@@ -91,7 +91,7 @@ export class SqlStore implements UsageStore {
     return (await this.sql.all<{ n: number }>('SELECT n FROM counters WHERE key = ?', key))[0]?.n ?? 0;
   }
 
-  // ---- turnos (una respuesta de FinAgent = varios pedidos al modelo, pero cuenta como UNA consulta)
+  // ---- turnos (una respuesta de Fygen = varios pedidos al modelo, pero cuenta como UNA consulta)
   async putTurn(t: TurnRow): Promise<void> {
     await this.sql.run('INSERT INTO turns (id, user_id, created_at, calls, model, ticket, refunded) VALUES (?, ?, ?, ?, ?, ?, 0)', t.id, t.user_id, t.created_at, t.calls, t.model, t.ticket);
   }

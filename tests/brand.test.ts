@@ -6,7 +6,7 @@ import { PLANS } from '../src/plans';
 import { planPitch } from '../src/planPitch';
 import { SYSTEM_PROMPT } from '../src/prompt';
 
-describe('niveles de IA: se muestran con nombre de FinAgent, pero según el modelo que corresponde de verdad', () => {
+describe('niveles de IA: se muestran con nombre de Fygen, pero según el modelo que corresponde de verdad', () => {
   it('la familia del modelo decide el nivel (con el identificador o con el nombre legible)', () => {
     for (const [m, k] of [['gemini-3.5-flash-lite', 'rapido'], ['Gemini 3.5 Flash-Lite', 'rapido'], ['gemini-3.1-flash-lite-preview', 'rapido'], ['gemini-3.8-flash', 'avanzado'], ['Gemini 3.8 Flash', 'avanzado'], ['gemini-3-flash-preview', 'avanzado'], ['gemini-3.1-pro-preview', 'profundo'], ['Gemini 3.1 Pro', 'profundo']] as const) expect(tierOf(m), m).toBe(k);
   });
@@ -14,10 +14,10 @@ describe('niveles de IA: se muestran con nombre de FinAgent, pero según el mode
     expect(tierOf('otro-modelo-x')).toBeNull(); expect(brandOf('otro-modelo-x')).toBe('otro-modelo-x'); expect(brandOf(undefined)).toBe(''); expect(brandOf('')).toBe('');
   });
   it('hoy todos los planes usan el mismo modelo liviano (nivel Rápido); el modelo Pro del análisis profundo sigue siendo el nivel Profundo (aún no se ofrece)', () => {
-    for (const p of [PLANS.free, PLANS.plus, PLANS.pro]) expect(brandOf(p.modelLabel)).toBe('FinAgent AI Rápido');
-    expect(brandOf(PLANS.pro.deepModelLabel)).toBe('FinAgent AI Profundo');
+    for (const p of [PLANS.free, PLANS.plus, PLANS.pro]) expect(brandOf(p.modelLabel)).toBe('Fygen AI Rápido');
+    expect(brandOf(PLANS.pro.deepModelLabel)).toBe('Fygen AI Profundo');
   });
-  it('las tarjetas de planes no muestran niveles ni nombres de modelo: el usuario ve "FinAgent AI", y los planes se diferencian por cupo', () => {
+  it('las tarjetas de planes no muestran niveles ni nombres de modelo: el usuario ve "Fygen AI", y los planes se diferencian por cupo', () => {
     const e = (p: (typeof PLANS)[keyof typeof PLANS]) => ({ id: p.id, label: p.label, modelLabel: p.modelLabel, dailyLimit: p.dailyLimit, monthlyLimit: p.monthlyLimit, available: p.available, blurb: p.blurb, deepModelLabel: p.deepModelLabel ?? null });
     for (const p of [PLANS.plus, PLANS.pro]) { const txt = [...planPitch(e(p) as any, e(PLANS.free) as any).benefits, p.blurb].join(' '); expect(txt).not.toMatch(/Gemini|Flash|nivel|modelo|Rápido|Avanzado|Profundo/); }
   });
@@ -30,22 +30,22 @@ describe('la marca no puede decir lo que no es cierto', () => {
     for (const x of texts) for (const [why, re] of FORBIDDEN_CLAIMS) expect(re.test(x), `${why}: «${x.slice(0, 70)}»`).toBe(false);
   });
   it('la guarda detecta justamente las frases que sugirió el chat con Gemini', () => {
-    const bad = ['FinAgent v1: nuestro motor propietario de inteligencia financiera', 'IA entrenada o ajustada específicamente con algoritmos financieros', 'una IA propia entrenada con métricas de riesgo', 'nuestro propio modelo ajustado con datos de mercado', 'IA fine-tuned para finanzas'];
+    const bad = ['Fygen v1: nuestro motor propietario de inteligencia financiera', 'IA entrenada o ajustada específicamente con algoritmos financieros', 'una IA propia entrenada con métricas de riesgo', 'nuestro propio modelo ajustado con datos de mercado', 'IA fine-tuned para finanzas'];
     for (const b of bad) expect(FORBIDDEN_CLAIMS.some(([, re]) => re.test(b)), b).toBe(true);
   });
   it('"Acerca de" dice que corre sobre Gemini de Google y que el modelo de lenguaje no se modifica', () => {
     expect(ABOUT.engine).toMatch(/modelos Gemini de Google/); expect(ABOUT.engine).toMatch(/no entrena ni ajusta el modelo de lenguaje/); expect(POWERED_BY).toMatch(/Gemini de Google/);
   });
   it('el asistente conoce su identidad y se le ordena ser honesto sobre qué es', () => {
-    expect(SYSTEM_PROMPT).toContain('Te llamás FinAgent AI'); expect(SYSTEM_PROMPT).toMatch(/modelos Gemini de Google/); expect(SYSTEM_PROMPT).toMatch(/nunca digas que sos un modelo propio, entrenado o ajustado/);
+    expect(SYSTEM_PROMPT).toContain('Te llamás Fygen AI'); expect(SYSTEM_PROMPT).toMatch(/modelos Gemini de Google/); expect(SYSTEM_PROMPT).toMatch(/nunca digas que sos un modelo propio, entrenado o ajustado/);
   });
-  it('la versión del motor es un número válido y se muestra junto a la versión de la app', () => { expect(ENGINE_VERSION).toMatch(/^\d+\.\d+$/); expect(ENGINE_LABEL()).toBe(`Motor FinAgent v${ENGINE_VERSION}`); });
+  it('la versión del motor es un número válido y se muestra junto a la versión de la app', () => { expect(ENGINE_VERSION).toMatch(/^\d+\.\d+$/); expect(ENGINE_LABEL()).toBe(`Motor Fygen v${ENGINE_VERSION}`); });
   it('lo que se publica afuera de la app tampoco miente: ficha de Play, política de privacidad y página inicial', () => {
     const guide = readFileSync('docs/PLAY-STORE.md', 'utf8'), listing = /```\n([\s\S]*?)\n```/.exec(guide.slice(guide.indexOf('Descripción completa')))![1];
     const strip = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
     for (const [name, txt] of [['ficha de Play', listing], ['privacidad', strip(readFileSync('docs/privacidad.html', 'utf8'))], ['inicio', strip(readFileSync('docs/index.html', 'utf8'))]] as const)
       for (const [why, re] of FORBIDDEN_CLAIMS) expect(re.test(txt), `${name}: ${why}`).toBe(false);
-    expect(listing).toContain('FinAgent AI'); expect(listing).toMatch(/Gemini de Google/);
+    expect(listing).toContain('Fygen AI'); expect(listing).toMatch(/Gemini de Google/);
   });
 });
 
@@ -67,10 +67,10 @@ describe('qué nivel respondió de verdad', () => {
     expect(fellBack(undefined, 'Gemini 3.8 Flash')).toBe(false); expect(fellBack('gemini-3.5-flash-lite', undefined)).toBe(false); expect(fellBack('modelo-x', 'Gemini 3.8 Flash')).toBe(false);
     expect(answerTier(undefined, 'Gemini 3.8 Flash')).toBeNull(); expect(answerTier('modelo-x', 'Gemini 3.8 Flash')).toBeNull();
   });
-  it('el pie de la respuesta dice el nivel con nombre de FinAgent y, si hubo respaldo, cuál era el del plan', () => {
-    expect(answerTier('gemini-3.5-flash-lite', 'Gemini 3.8 Flash')).toEqual({ used: 'FinAgent AI Rápido', plan: 'FinAgent AI Avanzado', fallback: true });
-    expect(answerTier('gemini-3.8-flash', 'Gemini 3.8 Flash')).toEqual({ used: 'FinAgent AI Avanzado', plan: 'FinAgent AI Avanzado', fallback: false });
-    expect(answerTier('gemini-3.5-flash-lite', undefined)).toMatchObject({ used: 'FinAgent AI Rápido', fallback: false });   // mensajes viejos, sin plan guardado: no afirma respaldo
+  it('el pie de la respuesta dice el nivel con nombre de Fygen y, si hubo respaldo, cuál era el del plan', () => {
+    expect(answerTier('gemini-3.5-flash-lite', 'Gemini 3.8 Flash')).toEqual({ used: 'Fygen AI Rápido', plan: 'Fygen AI Avanzado', fallback: true });
+    expect(answerTier('gemini-3.8-flash', 'Gemini 3.8 Flash')).toEqual({ used: 'Fygen AI Avanzado', plan: 'Fygen AI Avanzado', fallback: false });
+    expect(answerTier('gemini-3.5-flash-lite', undefined)).toMatchObject({ used: 'Fygen AI Rápido', fallback: false });   // mensajes viejos, sin plan guardado: no afirma respaldo
   });
 });
 

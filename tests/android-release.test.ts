@@ -56,3 +56,13 @@ describe('configuración de lanzamiento para Google Play', () => {
     for (const m of w.matchAll(/-(?:store|key)pass\s+(\S+)/g)) expect(m[1], 'contraseña escrita en el workflow').toBe('prueba123');      // la única contraseña escrita es la de la clave descartable del modo prueba
   });
 });
+
+describe('AAB: convive con la firma fija del APK de prueba', () => {
+  it('si android-patch.sh ya agregó signingConfigs { debug }, igual se agrega la firma de lanzamiento', () => {
+    const f = fresh();
+    writeFileSync(f, TEMPLATE + `\n// Fygen: firma fija\nandroid {\n    signingConfigs {\n        debug {\n            storeFile file("$rootDir/../ci/debug.keystore")\n        }\n    }\n}\n`);
+    expect(run(f, '7', '0.17.0').status).toBe(0);
+    const s = readFileSync(f, 'utf8');
+    expect(s).toMatch(/signingConfigs \{\s*release \{/); expect(s).toMatch(/release \{\s*signingConfig signingConfigs\.release/); expect(s).toMatch(/debug \{\s*storeFile/);
+  });
+});

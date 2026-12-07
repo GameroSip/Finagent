@@ -22,7 +22,8 @@ SIGNING = """    signingConfigs {
         }
     }
 """
-if "signingConfigs" not in s:
+# Ojo: android-patch.sh puede haber agregado un bloque signingConfigs { debug } (firma fija del APK de prueba); Gradle une los bloques.
+if not re.search(r"signingConfigs\s*\{\s*release\s*\{", s):
     s, n3 = re.subn(r"(\n    buildTypes \{)", "\n" + SIGNING.rstrip("\n") + r"\n\1", s, count=1)
     if n3 != 1: sys.exit("No encontré buildTypes en build.gradle")
 if "signingConfig signingConfigs.release" not in s:

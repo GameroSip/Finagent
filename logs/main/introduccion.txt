@@ -1,13 +1,13 @@
   ✔ sin desborde horizontal en T1-carga 
-  ✔ muestra la pantalla de carga con el logo 3D (WebGL), la palabra FINAGENT y una línea de progreso 
-  ✔ el logo 3D se dibuja de verdad: hay metal dorado en el centro y no está quemado a blanco 
+  ✔ muestra la pantalla de carga con el logo 3D (WebGL), la palabra FYGEN y una línea de progreso 
+  ✔ el logo 3D se dibuja de verdad: hay metal platino en el centro y no está quemado a blanco 
   ✔ usa el idioma del dispositivo (inglés) sin preguntar 
   ✔ al terminar la carga suena UN efecto de sonido (una sola vez) 
   ✔ la cuenta se creó de verdad durante la carga 
   ✔ sin desborde horizontal en T2-despegue 
   ✔ el logo despega: primero "going", luego "revealing" (la pantalla siguiente aparece mientras sube) y por último desaparece 
   ✔ sin desborde horizontal en T3-cuenta 
-  ✔ luego pide iniciar sesión, en inglés: Google y correo como "Coming soon" y entrar como invitado 
+  ✔ luego pide iniciar sesión, en inglés: Google ("Coming soon" si el servidor no lo tiene), correo, "Sign in" y entrar como invitado 
   ✔ los botones que todavía no existen están desactivados (no se promete lo que no anda) 
   ✔ la pantalla de cuenta es sobria: sin degradés ni destellos de colores 
   ✔ pide elegir el idioma, con el del dispositivo ya marcado 

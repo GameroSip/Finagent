@@ -1,0 +1,41 @@
+  ✔ la pantalla de entrada ya ofrece "Continuar con correo" (antes decía Próximamente) e "Iniciá sesión" 
+  ✔ sin desborde horizontal en AC1-registro 
+  ✔ el registro se abre a pantalla completa 
+  ✔ el usuario avisa en vivo si ya está en uso 
+  ✔ …y si está disponible (y lo pasa a minúsculas) 
+  ✔ la nacionalidad viene elegida y muestra banderas 
+  ✔ la contraseña débil se marca al escribir 
+  ✔ y no deja crear la cuenta con una contraseña débil 
+  ✔ el medidor marca una contraseña fuerte 
+  ✔ sin desborde horizontal en AC2-registro-lleno 
+  ✔ al crear la cuenta muestra el código de recuperación una sola vez, sin poder volver atrás 
+  ✔ "Continuar" se habilita recién al confirmar que lo guardó 
+  ✔ sin desborde horizontal en AC2b-codigo-recuperacion 
+  ✔ crea la cuenta y pide el código de 6 dígitos mandado a su correo 
+  ✔ sin desborde horizontal en AC3-codigo 
+  ✔ un código incorrecto muestra el error y cuántos intentos quedan 
+  ✔ con el código correcto verifica el correo, cierra y sigue con la introducción 
+  ✔ el recorrido saluda por el nombre 
+  ✔ sin desborde horizontal en AC4-recorrido 
+  ✔ Mercados saluda por el nombre 
+  ✔ el chat vacío dice "Hola, Matías" 
+  ✔ el asistente recibe el nombre para tratar a la persona por su nombre (sin guardarlo en el historial) 
+  ✔ la portada de Ajustes muestra nombre y usuario 
+  ✔ Cuenta y plan muestra el perfil: nombre, usuario, correo y "Correo verificado" 
+  ✔ sin desborde horizontal en AC5-cuenta 
+  ✔ editar perfil trae los datos actuales 
+  ✔ guardar actualiza el nombre en Ajustes 
+  ✔ al cerrar sesión queda como invitado, con botones para crear cuenta o iniciar sesión 
+  ✔ sin desborde horizontal en AC6-login 
+  ✔ con la contraseña equivocada no entra y lo dice sin revelar si existe la cuenta 
+  ✔ con usuario y contraseña vuelve a su cuenta 
+  ✔ sin desborde horizontal en AC7-recuperar 
+  ✔ recupera la cuenta con el código del correo y una contraseña nueva 
+  ✔ el código de recuperación se acomoda solo en grupos de 4 y en mayúsculas 
+  ✔ sin desborde horizontal en AC8-entrar-con-codigo 
+  ✔ con el código entra, cambia la contraseña y le da un código nuevo para guardar 
+  ✔ …y vuelve a su cuenta 
+  ✔ nada se sale de la pantalla en la sección de cuenta 
+
+RESULTADO (cuentas): 38/38 verificaciones OK
+ERRORES DE PÁGINA: []

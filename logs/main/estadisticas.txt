@@ -15,7 +15,7 @@
   ✔ NI LO QUE SE LE ESCRIBIÓ AL ASISTENTE NI EL PLAN viajaron al servidor en ningún envío de estadísticas 
   ✔ en la pantalla de aprendizaje: no se pidió nada fuera de la lista (cada evento viene con "n" de la lista conocida) 
   ✔ sin desborde horizontal en B3-ajustes-beta 
-  ✔ Ajustes tiene el grupo "Beta" con el interruptor de estadísticas encendido, y las dos entradas para opinar 
+  ✔ Ajustes tiene el interruptor de estadísticas encendido (Privacidad) y las dos entradas para opinar (Beta) 
   ✔ sin desborde horizontal en B4-contanos 
   ✔ "Contanos" aclara que lo que se escribe ahí SÍ llega (a diferencia de las estadísticas) 
   ✔ no deja enviar un comentario vacío 
@@ -48,7 +48,7 @@
   ✔ al aceptar queda registrado, y la hoja se cierra 
   ✔ no se vuelve a preguntar en la próxima apertura 
   ✔ con menos de 3 días de uso no pregunta si lo recomendaría 
-  ✔ con 3 días de uso (2 previos + hoy) pregunta "¿Qué tan probable es que recomiendes FinAgent a un amigo?" de 0 a 10 
+  ✔ con 3 días de uso (2 previos + hoy) pregunta "¿Qué tan probable es que recomiendes Fygen a un amigo?" de 0 a 10 
   ✔ sin desborde horizontal en B7-recomendacion 
   ✔ no se puede enviar sin elegir un puntaje 
   ✔ el puntaje llega al servidor como recomendación (nps) con la nota elegida 

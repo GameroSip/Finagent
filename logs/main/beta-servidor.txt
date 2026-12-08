@@ -9,7 +9,7 @@
   ✔ "Ver planes" abre la pantalla de planes (Plus y Pro) 
   ✔ el multiplicador sale de los límites reales: Plus 3x (10 contra 3) y Pro 10x (30 contra 3) 
   ✔ las tarjetas muestran lo que incluyen HOY (cupo de conversaciones) y NO anuncian análisis profundo, niveles ni nombres de modelo 
-  ✔ lo que todavía no existe va aparte, marcado "Próximamente (todavía no existen)": Plus con 3 funciones planeadas y Pro con 5, y no se mezcla con lo incluido 
+  ✔ lo que todavía no existe va aparte, marcado "Próximamente (todavía no existen)": Plus con 1 función planeada y Pro con 2, y no se mezcla con lo incluido; cartera, calculadora y PDF ya no figuran como futuro 
   ✔ destaca lo que sigue gratis y compara los planes 
   ✔ aclara con honestidad que todavía no se puede contratar ni tiene precio 
   ✔ sin desborde horizontal en S2b-planes 
@@ -50,8 +50,8 @@
   ✔ sin desborde horizontal en S8-recordatorio-semanal 
   ✔ al volver no se repite (como máximo uno cada 24 horas) 
   ✔ quien ya tiene un plan de pago NO recibe recordatorios 
-  ✔ la app jamás llamó a Gemini directamente (todo pasó por el servidor de FinAgent) 
-  ✔ usó el servidor de FinAgent 
+  ✔ la app jamás llamó a Gemini directamente (todo pasó por el servidor de Fygen) 
+  ✔ usó el servidor de Fygen 
 
 RESULTADO (modo servidor): 54/54 verificaciones OK
 ERRORES DE PÁGINA: []
